@@ -520,8 +520,8 @@ select.small-input{width:auto !important;}
       </div>
 
       <h1 style="margin-top:28px; font-size:18px;">Review Register</h1>
-      <div class="subtitle">One row for every review in the app (from Excel imports, Prepare Reviews, Old Data or created by hand): Client ID, Client Name, Email, DOB, Review Month (financial session, e.g. 2026-27) and the PDF file name. It is also saved automatically after every import (in the review folder for Prepare Reviews), and an undone import disappears from the next copy.</div>
-      <div class="card" style="max-width:760px;"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><button class="btn btn-primary" id="regDownloadBtn">Download Review Register (Excel)</button><span class="muted" id="regCount"></span></div>
+      <div class="subtitle">One row for every review in the app (from Excel imports, Prepare Reviews, Old Data or created by hand): Client ID, Client Name, Email, DOB, Review Month (financial session, e.g. 2026-27) and the PDF file name. This button gives the full list of all reviews. After every import a separate register with only that import's reviews is saved automatically, named with the date and time (in the review folder for Prepare Reviews).</div>
+      <div class="card" style="max-width:760px;"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><button class="btn btn-primary" id="regDownloadBtn">Download full register of all reviews (Excel)</button><span class="muted" id="regCount"></span></div>
         <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);"><div class="muted" style="font-size:12.5px;margin-bottom:8px;">Email blank for some clients? Choose your client list Excel (the one with Name, Client ID/PAN and Email columns). Emails and mobile numbers are filled in only where they are empty; nothing is overwritten.</div><button class="btn" id="regFillBtn">Fill missing emails from a client list…</button><input type="file" id="regFillFile" accept=".xlsx,.xls,.csv" style="display:none;"> <span class="muted" id="regFillMsg" style="margin-left:8px;"></span></div></div>
 
       <h1 style="margin-top:28px; font-size:18px;">Recent imports</h1>
@@ -701,7 +701,7 @@ select.small-input{width:auto !important;}
 
         <h2>Review Register</h2>
         <ul>
-          <li><strong>Firm Settings → Review Register → Download</strong> gives one Excel file with a row for every review: Client ID, Client Name, Email, DOB, Review Month (financial session such as 2026-27) and PDF File Name. It is rebuilt from the live data each time, so it always includes reviews from Excel imports and Prepare Reviews, and drops anything you undo. A copy is also saved automatically after every import (Prepare Reviews puts it in its <code>review - Month-Year</code> folder).</li>
+          <li><strong>Firm Settings → Review Register → Download</strong> gives one Excel file with a row for every review: Client ID, Client Name, Email, DOB, Review Month (financial session such as 2026-27) and PDF File Name. It is rebuilt from the live data each time, so it always includes reviews from Excel imports and Prepare Reviews, and drops anything you undo. After every import a separate register is also saved automatically with <em>only the reviews of that import</em>, named with the date and time (Prepare Reviews puts it in its <code>review - Month-Year</code> folder).</li>
         </ul>
 
         <h2>Logs</h2>
@@ -4753,8 +4753,8 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 97;
-const APP_VERSION_LABEL = '28 Nov 2026 (5)';
+const APP_BUILD = 98;
+const APP_VERSION_LABEL = '2 Dec 2026';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
   return r.json();
@@ -4853,7 +4853,7 @@ async function batchEnd(){
   importBatches.unshift(b); importBatches = importBatches.slice(0,15);
   await saveImportBatches(); renderImportHistory();
   showUndoBanner(b);
-  if(b.reviewIds.length) lastRegisterSave = await autoSaveReviewRegister(); else regFolder='';
+  if(b.reviewIds.length) lastRegisterSave = await autoSaveReviewRegister(b); else regFolder='';
   return b.id;
 }
 async function loadImportBatches(){
@@ -4923,9 +4923,10 @@ document.addEventListener('click', e=>{ const b = e.target.closest && e.target.c
 
 
 /* ---------------- Review Register ---------------- */
-function reviewRegisterRows(){
-  const rows=[];
+function reviewRegisterRows(onlyIds){
+  const rows=[]; const only = onlyIds ? new Set(onlyIds) : null;
   Object.entries(reviewsById).forEach(([id,r])=>{
+    if(only && !only.has(id)) return;
     const c=clientsById[r.clientId]; if(!c) return;
     const done=reviewDoneIso(r);
     rows.push({_t:r.createdAt||0, _n:(c.name||'').toLowerCase(),
@@ -4937,20 +4938,24 @@ function reviewRegisterRows(){
 }
 function isoToDmy(iso){ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||''); return m? m[3]+'-'+m[2]+'-'+m[1] : (iso||''); }
 function renderRegisterCount(){ const e=document.getElementById('regCount'); if(e) e.textContent = reviewRegisterRows().length+' review(s) in the register'; }
-function reviewRegisterBlob(){
-  const rows=reviewRegisterRows();
+function reviewRegisterBlob(onlyIds){
+  const rows=reviewRegisterRows(onlyIds);
   const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'Client ID':'','Client Name':'','Email':'','DOB':'','Review Month':'','PDF File Name':''}]);
   ws['!cols']=[{wch:14},{wch:32},{wch:30},{wch:12},{wch:13},{wch:46}];
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Review Register');
   return new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 let regFolder = '';   // set by Prepare Reviews so the register lands in its review folder
-async function autoSaveReviewRegister(){
+async function autoSaveReviewRegister(b){
   try{
     if(typeof XLSX==='undefined') return null;
     const folder = regFolder; regFolder='';
-    const name = folder ? `Review Register - ${folder.replace(/^review - /,'')}.xlsx` : `Review_Register_${isoLocal(new Date())}.xlsx`;
-    const ok = await saveFile(name, reviewRegisterBlob(), folder||undefined);
+    const d = new Date(), pad = n=>String(n).padStart(2,'0');
+    const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const stamp = `${pad(d.getDate())}-${MON[d.getMonth()]}-${d.getFullYear()} ${pad(d.getHours())}${pad(d.getMinutes())}`;
+    const label = folder ? folder.replace(/^review - /,'') : `${MON[d.getMonth()]}-${d.getFullYear()}`;
+    const name = `Review Register - ${label} - ${stamp}.xlsx`;
+    const ok = await saveFile(name, reviewRegisterBlob(b.reviewIds), folder||undefined);
     return {ok, name, folder};
   }catch(e){ console.error('register', e); return null; }
 }
