@@ -1,6 +1,6 @@
 {
-  "build": 98,
-  "version": "2 Dec 2026",
-  "notes": "Review Register per import (only that import) with date in the name",
-  "sha256": "221259c01d7751069cd4c35ba3e594b70cf5599c028c2435edae64be878eeb7d"
+  "build": 99,
+  "version": "2 Dec 2026 (2)",
+  "notes": "Export CSV and PDFs (ZIP) use only ticked rows on Portfolio Reviews",
+  "sha256": "eada44be59d448eee4bee6cd81acdc2a846f0bb48a376c4d711691807058f819"
 }

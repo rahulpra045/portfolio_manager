@@ -670,6 +670,7 @@ select.small-input{width:auto !important;}
         <ul>
           <li>Open a client's history and click <strong>Generate PDF</strong> for one letter. <strong>Export All as PDFs (ZIP)</strong> creates one PDF per client in the current list. Files are named <code>CLIENT_NAME_PAN_2026-27.pdf</code> (Client ID is used when there is no PAN; the year is the April–March session of the review).</li>
           <li><strong>Export CSV</strong> downloads the current reviews with all fields.</li>
+          <li>On Portfolio Reviews, when rows are ticked, <strong>Export CSV</strong> and <strong>Export PDFs (ZIP)</strong> include only the ticked rows (untick them to export everything as before).</li>
           <li>Tick the checkboxes on Portfolio Reviews, Client Master or Fund Master and click <strong>Delete selected</strong>. On Portfolio Reviews only the shown review of each row is deleted; on Client Master the client and all their reviews are deleted.</li>
           <li><strong>Backup &amp; Restore</strong> in Firm Settings exports or imports everything as one JSON file.</li>
         </ul>
@@ -2527,6 +2528,7 @@ function getFilteredReviewEntries(){
     if(search && !( (c.name||'').toLowerCase().includes(search) || (c.clientId||'').toLowerCase().includes(search) || (c.pan||'').toLowerCase().includes(search) )) return;
     if(prF && s.priority!==prF) return;
     if(acF && s.action!==acF) return;
+    if(selReviews.size && !selReviews.has(rev.id)) return;   // ticked rows only
     entries.push({client:c, review:rev});
   });
   return entries;
@@ -2589,6 +2591,7 @@ async function exportCsv(){
   Object.entries(clientsById).forEach(([id,c])=>{
     const rev = pickReview(id);
     if(!rev) return;
+    if(selReviews.size && !selReviews.has(rev.id)) return;   // ticked rows only
     const s = rev.snapshot;
     rows.push([
       c.name, c.clientId||id, c.pan||'', c.address||'', c.dob||'', s.age,
@@ -4753,8 +4756,8 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 98;
-const APP_VERSION_LABEL = '2 Dec 2026';
+const APP_BUILD = 99;
+const APP_VERSION_LABEL = '2 Dec 2026 (2)';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
   return r.json();
@@ -5210,6 +5213,11 @@ function syncSelectionUI(kind){
   const all = document.getElementById(o.all), btn = document.getElementById(o.btn);
   if(all){ all.checked = vis.length>0 && n===vis.length; all.indeterminate = n>0 && n<vis.length; }
   if(btn){ btn.style.display = n>0 ? '' : 'none'; btn.textContent = `Delete selected (${n})`; }
+  if(kind==='reviews'){
+    const c=document.getElementById('exportCsvBtn'), z=document.getElementById('exportPdfBtn');
+    if(c) c.textContent = n>0 ? `Export CSV (${n} selected)` : 'Export CSV';
+    if(z) z.textContent = n>0 ? `Export PDFs (ZIP) (${n} selected)` : 'Export All as PDFs (ZIP)';
+  }
 }
 function wireSelection(kind){
   const o = SEL[kind];
