@@ -1,6 +1,6 @@
 {
-  "build": 99,
-  "version": "2 Dec 2026 (2)",
-  "notes": "Export CSV and PDFs (ZIP) use only ticked rows on Portfolio Reviews",
-  "sha256": "eada44be59d448eee4bee6cd81acdc2a846f0bb48a376c4d711691807058f819"
+  "build": 100,
+  "version": "2 Dec 2026 (3)",
+  "notes": "Review Register DOB shown as 2-Dec-1984",
+  "sha256": "43ed2d4eb1770a3c50a88ce2cb42a75b840b819bd464ea6a828a3082e9d0e529"
 }
