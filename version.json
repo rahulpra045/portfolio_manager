@@ -1,6 +1,6 @@
 {
-  "build": 103,
-  "version": "3 Dec 2026 (3)",
-  "notes": "Email review PDFs to clients (needs the new installer on the main laptop)",
-  "sha256": "57fd3de29144ca7bcc0fa6d3a3002eef138df5521eb282e3505cd0e39438528d"
+  "build": 104,
+  "version": "3 Dec 2026 (4)",
+  "notes": "Email signature now fills {firm}, {name}, {session}",
+  "sha256": "55c4eb264e8e1f77eb8ec64c08d44dcce5422277c55abec3667f8ae053f7db1c"
 }

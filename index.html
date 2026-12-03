@@ -4794,8 +4794,8 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 103;
-const APP_VERSION_LABEL = '3 Dec 2026 (3)';
+const APP_BUILD = 104;
+const APP_VERSION_LABEL = '3 Dec 2026 (4)';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
   return r.json();
@@ -4994,7 +4994,7 @@ function mailFill(tpl, client, review){
   return String(tpl||'').replace(/\{name\}/g, client.name||'').replace(/\{session\}/g, sessionLabel(review ? reviewDoneIso(review) : isoLocal(new Date()))).replace(/\{firm\}/g, (firmSettings&&firmSettings.name)||'');
 }
 function mailBodyText(client, review){
-  const c = mailCfg||{}; const body = mailFill(c.body, client, review); const sig = (c.signature||'').trim();
+  const c = mailCfg||{}; const body = mailFill(c.body, client, review); const sig = mailFill(c.signature, client, review).trim();
   return body + (sig ? '\n'+sig : '');
 }
 async function initMailCard(){
