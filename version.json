@@ -1,6 +1,6 @@
 {
-  "build": 102,
-  "version": "3 Dec 2026 (2)",
-  "notes": "Theme switch: Auto / Light / Dark",
-  "sha256": "99d2b972340a99fb388a67ef6368b028092ef94c479b3bb1147a440d6d08c6e0"
+  "build": 103,
+  "version": "3 Dec 2026 (3)",
+  "notes": "Email review PDFs to clients (needs the new installer on the main laptop)",
+  "sha256": "57fd3de29144ca7bcc0fa6d3a3002eef138df5521eb282e3505cd0e39438528d"
 }
