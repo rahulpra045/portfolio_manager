@@ -505,6 +505,7 @@ select.small-input{width:auto !important;}
         <div class="form-grid">
           <div class="field full"><label>Firm Name</label><input id="fs_name" type="text"></div>
           <div class="field"><label>ARN</label><input id="fs_arn" type="text"></div>
+          <div class="field"><label>SIF number <span class="muted" style="text-transform:none;">— shown in emails, optional</span></label><input id="fs_sif" type="text"></div>
           <div class="field"><label>CIN</label><input id="fs_cin" type="text"></div>
           <div class="field full"><label>Registered Office Address</label><input id="fs_address" type="text"></div>
           <div class="field"><label>Email</label><input id="fs_email" type="text"></div>
@@ -532,9 +533,11 @@ select.small-input{width:auto !important;}
             <div class="field"><label>Keep a copy (BCC) at <span class="muted" style="text-transform:none;">— optional</span></label><input id="mail_bcc" type="text" autocomplete="off" placeholder="your own address"></div>
             <div class="field full"><label>Subject</label><input id="mail_subject" type="text" autocomplete="off"></div>
             <div class="field full"><label>Message</label><textarea id="mail_body" rows="7" style="width:100%;"></textarea></div>
-            <div class="field full"><label>Signature</label><textarea id="mail_sig" rows="3" style="width:100%;" placeholder="Name, firm, phone, ARN…"></textarea></div>
+            <div class="field full"><label>Sign-off <span class="muted" style="text-transform:none;">— e.g. Warm regards,</span></label><textarea id="mail_sig" rows="2" style="width:100%;"></textarea></div>
+            <div class="field full"><label>Commission Disclosure Sheet link</label><input id="mail_comm" type="text" autocomplete="off"></div>
+            <div class="field full"><label>Disclaimer text <span class="muted" style="text-transform:none;">— shown in small print at the bottom</span></label><textarea id="mail_disc" rows="5" style="width:100%;"></textarea></div>
           </div>
-          <div class="muted" style="font-size:12px;margin:8px 0;">You can use <code>{name}</code> (client name), <code>{session}</code> (e.g. 2026-27) and <code>{firm}</code> (firm name) in the subject and message.</div>
+          <div class="muted" style="font-size:12px;margin:8px 0;">Below the sign-off, every email automatically carries your firm block: firm name, "AMFI Registered Mutual Fund Distributor", ARN / SIF and mobile (all from Firm Settings), then the Important Investor Information and the disclaimer. You can use <code>{name}</code> (client name), <code>{session}</code> (e.g. 2026-27) and <code>{firm}</code> (firm name) in the subject and message.</div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;"><button class="btn btn-primary" id="mailSaveBtn">Save email settings</button><button class="btn" id="mailTestBtn">Send test to myself</button><span class="muted" id="mailMsg"></span></div>
         </div>
       </div>
@@ -722,7 +725,7 @@ select.small-input{width:auto !important;}
 
         <h2>Emailing reviews to clients (desktop app)</h2>
         <ul>
-          <li><strong>One-time setup:</strong> Firm Settings → <em>Email to clients (Gmail)</em>. Enter the sender Gmail address and a Google <em>app password</em>, the sender name, and the subject / message / signature. Use <code>{name}</code>, <code>{session}</code> and <code>{firm}</code> in the text. Press <strong>Send test to myself</strong> first.</li>
+          <li><strong>One-time setup:</strong> Firm Settings → <em>Email to clients (Gmail)</em>. Enter the sender Gmail address and a Google <em>app password</em>, the sender name, and the subject / message / sign-off. Every email also carries your firm block (name, ARN / SIF, mobile, investor information and disclaimer) automatically. Use <code>{name}</code>, <code>{session}</code> and <code>{firm}</code> in the text. Press <strong>Send test to myself</strong> first.</li>
           <li><strong>Sending:</strong> on Portfolio Reviews, tick the clients (or leave nothing ticked to use the current filters) and click <strong>Send mail</strong>. Check the preview, untick anyone you don't want, then Send. Each client gets their own review PDF.</li>
           <li>Clients with no valid email are skipped. Anyone already emailed is left unticked so nobody gets the same review twice by accident. Every send is recorded in the Logs.</li>
           <li>Mail is always sent from the main laptop's Gmail account, so other laptops can send too without storing the password. The hosted web version cannot send mail.</li>
@@ -996,7 +999,7 @@ select.small-input{width:auto !important;}
   <div class="modal" style="max-width:900px; width:94vw;">
     <div class="modal-head"><h2>Send review PDFs by email</h2><button class="close-x" id="mailClose" aria-label="Close">&#10005;</button></div>
     <div id="mailSummary" class="muted" style="margin-bottom:8px;font-size:13px;"></div>
-    <div id="mailPreviewBox" style="background:var(--accent-soft);border-radius:8px;padding:10px 12px;font-size:12.5px;margin-bottom:10px;white-space:pre-wrap;"></div>
+    <div id="mailPreviewBox" style="background:#fff;color:#222;border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:10px;max-height:30vh;overflow:auto;"></div>
     <div style="max-height:44vh;overflow:auto;border:1px solid var(--border);border-radius:8px;"><table class="tbl" style="width:100%;"><thead><tr><th style="width:34px;"><input type="checkbox" id="mailAll"></th><th>Client</th><th>Email</th><th>PDF</th><th>Status</th></tr></thead><tbody id="mailRows"></tbody></table></div>
     <div class="modal-actions" style="margin-top:12px;"><button class="btn" id="mailCancel">Close</button><button class="btn btn-primary" id="mailSendGo">Send</button></div>
   </div>
@@ -2237,6 +2240,7 @@ function renderFirmSettingsView(){
   try{ renderImportHistory(); }catch(e){}
   document.getElementById('fs_name').value = firmSettings.name || '';
   document.getElementById('fs_arn').value = firmSettings.arn || '';
+  document.getElementById('fs_sif').value = firmSettings.sif || '';
   document.getElementById('fs_cin').value = firmSettings.cin || '';
   document.getElementById('fs_address').value = firmSettings.address || '';
   document.getElementById('fs_email').value = firmSettings.email || '';
@@ -2252,6 +2256,7 @@ function collectFirmSettingsFromForm(){
   firmSettings = {
     name: document.getElementById('fs_name').value.trim(),
     arn: document.getElementById('fs_arn').value.trim(),
+    sif: document.getElementById('fs_sif').value.trim(),
     cin: document.getElementById('fs_cin').value.trim(),
     address: document.getElementById('fs_address').value.trim(),
     email: document.getElementById('fs_email').value.trim(),
@@ -4794,8 +4799,8 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 104;
-const APP_VERSION_LABEL = '3 Dec 2026 (4)';
+const APP_BUILD = 105;
+const APP_VERSION_LABEL = '3 Dec 2026 (5)';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
   return r.json();
@@ -4993,9 +4998,42 @@ function mailValidEmail(e){ return /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test((e||'
 function mailFill(tpl, client, review){
   return String(tpl||'').replace(/\{name\}/g, client.name||'').replace(/\{session\}/g, sessionLabel(review ? reviewDoneIso(review) : isoLocal(new Date()))).replace(/\{firm\}/g, (firmSettings&&firmSettings.name)||'');
 }
+function mailEsc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function mailTelHref(m){ const d=String(m||'').replace(/\D/g,''); if(!d) return ''; return 'tel:+'+(d.length===10 ? '91'+d : d.replace(/^0+/,'')); }
+function mailFirmLine(){ const f=firmSettings||{}; const bits=[]; if(f.arn) bits.push('ARN-'+String(f.arn).replace(/^ARN[-\s:]*/i,'')); if(f.sif) bits.push('SIF-'+String(f.sif).replace(/^SIF[-\s:]*/i,'')); return bits.join('  /  '); }
+function mailFirmText(){
+  const f=firmSettings||{}, c=mailCfg||{}; const L=[];
+  L.push(f.name||''); L.push('AMFI Registered Mutual Fund Distributor'); const fl=mailFirmLine(); if(fl) L.push(fl); if(f.mobile) L.push('Mob: '+f.mobile);
+  L.push('','IMPORTANT INVESTOR INFORMATION');
+  L.push('Please refer to our Commission Disclosure Sheet before investing.'+(c.commissionLink?' ('+c.commissionLink+')':''));
+  L.push('Please read all scheme-related documents carefully, including SID / SAI / KIM, to understand the general risks and scheme-specific risks before investing. View SEBI Mutual Fund Filings (https://www.sebi.gov.in/filings/mutual-funds.html)');
+  L.push('','DISCLAIMER', c.disclaimer||'');
+  return L.join('\n');
+}
 function mailBodyText(client, review){
   const c = mailCfg||{}; const body = mailFill(c.body, client, review); const sig = mailFill(c.signature, client, review).trim();
-  return body + (sig ? '\n'+sig : '');
+  return body + (sig ? '\n\n'+sig : '') + '\n\n' + mailFirmText();
+}
+function mailHtml(client, review){
+  const f=firmSettings||{}, c=mailCfg||{};
+  const font='font-family:Arial,Helvetica,sans-serif;';
+  const para = t => String(t||'').split(/\n{2,}/).map(x=>x.trim()).filter(Boolean).map(x=>`<p style="margin:0 0 12px 0;${font}font-size:14px;line-height:1.5;color:#222;">${mailEsc(x).replace(/\n/g,'<br>')}</p>`).join('');
+  const sig = mailFill(c.signature, client, review).trim();
+  const tel = mailTelHref(f.mobile), fl = mailFirmLine();
+  const link = (u,t)=> u ? `<a href="${mailEsc(u)}" style="color:#1a73e8;font-weight:bold;text-decoration:none;">${t}</a>` : t;
+  return `<div style="${font}font-size:14px;color:#222;">${para(mailFill(c.body, client, review))}${sig?`<p style="margin:0 0 18px 0;${font}font-size:14px;line-height:1.5;color:#222;">${mailEsc(sig).replace(/\n/g,'<br>')}</p>`:''}
+<div style="${font}max-width:760px;">
+<div style="font-size:20px;font-weight:bold;color:#222;margin:0 0 4px 0;">${mailEsc(f.name||'')}</div>
+<div style="font-size:14px;font-weight:bold;color:#444;margin:0 0 8px 0;">AMFI Registered Mutual Fund Distributor</div>
+${fl?`<div style="font-size:14px;font-weight:bold;color:#444;margin:0 0 8px 0;">${mailEsc(fl).replace(/ {2}\/ {2}/,'&nbsp;&nbsp;<span style="color:#999;font-weight:normal;">/</span>&nbsp;&nbsp;')}</div>`:''}
+${f.mobile?`<div style="font-size:14px;color:#222;margin:0 0 12px 0;"><b>Mob:</b> ${tel?`<a href="${tel}" style="color:#1a73e8;text-decoration:none;">${mailEsc(f.mobile)}</a>`:mailEsc(f.mobile)}</div>`:''}
+<hr style="border:0;border-top:1px solid #ccc;margin:12px 0;">
+<div style="font-size:12.5px;font-weight:bold;color:#333;margin:0 0 8px 0;">IMPORTANT INVESTOR INFORMATION</div>
+<div style="font-size:13px;color:#333;line-height:1.5;margin:0 0 8px 0;">Please refer to our ${link(c.commissionLink,'Commission Disclosure Sheet')} before investing.</div>
+<div style="font-size:13px;color:#333;line-height:1.5;margin:0 0 12px 0;">Please read all scheme-related documents carefully, including <b>SID / SAI / KIM</b>, to understand the general risks and scheme-specific risks before investing. ${link('https://www.sebi.gov.in/filings/mutual-funds.html','View SEBI Mutual Fund Filings')}</div>
+<div style="font-size:12.5px;font-weight:bold;color:#333;margin:0 0 4px 0;">DISCLAIMER</div>
+<div style="font-size:10.5px;color:#555;line-height:1.45;text-align:justify;">${mailEsc(c.disclaimer||'')}</div>
+</div></div>`;
 }
 async function initMailCard(){
   if(!window.PRM_DESKTOP) return;
@@ -5004,7 +5042,7 @@ async function initMailCard(){
   const c = await mailLoadCfg(); if(!c) return;
   document.getElementById('mail_user').value=c.user||''; document.getElementById('mail_from').value=c.fromName||'';
   document.getElementById('mail_bcc').value=c.bcc||''; document.getElementById('mail_subject').value=c.subject||'';
-  document.getElementById('mail_body').value=c.body||''; document.getElementById('mail_sig').value=c.signature||'';
+  document.getElementById('mail_body').value=c.body||''; document.getElementById('mail_sig').value=c.signature||''; document.getElementById('mail_comm').value=c.commissionLink||''; document.getElementById('mail_disc').value=c.disclaimer||'';
   document.getElementById('mail_pass').value=''; document.getElementById('mail_passState').textContent = c.configured ? '(saved — leave blank to keep)' : '(not set)';
 }
 async function mailPost(path, obj){
@@ -5017,7 +5055,8 @@ async function mailSaveSettings(){
   const msg = document.getElementById('mailMsg'); msg.textContent='Saving…';
   const b = await mailPost('/api/mail/config',{ user:document.getElementById('mail_user').value.trim(), pass:document.getElementById('mail_pass').value,
     fromName:document.getElementById('mail_from').value.trim(), bcc:document.getElementById('mail_bcc').value.trim(),
-    subject:document.getElementById('mail_subject').value, body:document.getElementById('mail_body').value, signature:document.getElementById('mail_sig').value });
+    subject:document.getElementById('mail_subject').value, body:document.getElementById('mail_body').value, signature:document.getElementById('mail_sig').value,
+    commissionLink:document.getElementById('mail_comm').value.trim(), disclaimer:document.getElementById('mail_disc').value });
   if(b.error){ msg.textContent = b.error; return false; }
   mailCfg = b; document.getElementById('mail_pass').value=''; document.getElementById('mail_passState').textContent = b.configured ? '(saved — leave blank to keep)' : '(not set)';
   msg.textContent = 'Saved.'; logEvent('Modified','Firm Settings','Email settings','Email sender / template updated'); return true;
@@ -5028,7 +5067,7 @@ async function mailSendTest(){
   if(!mailCfg.configured){ msg.textContent='Enter the Gmail address and app password first.'; return; }
   msg.textContent='Sending test…';
   const sample = {name:'Sample Client'};
-  const r = await mailPost('/api/mail/send',{to:mailCfg.user, subject:'[TEST] '+mailFill(mailCfg.subject, sample, null).replace(/\s+$/,''), text:'This is a test from Portfolio Review Manager.\n\n----\n'+mailBodyText(sample, null)});
+  const r = await mailPost('/api/mail/send',{to:mailCfg.user, subject:'[TEST] '+mailFill(mailCfg.subject, sample, null).replace(/\s+$/,''), text:'This is a test from Portfolio Review Manager.\n\n----\n'+mailBodyText(sample, null), html:'<p style="font-family:Arial;font-size:13px;color:#777;">This is a test from Portfolio Review Manager.</p>'+mailHtml(sample, null)});
   msg.textContent = r.ok ? 'Test sent to '+mailCfg.user+' — check your inbox.' : ('Failed: '+(r.error||'unknown error'));
 }
 async function openMailModal(){
@@ -5045,7 +5084,7 @@ async function openMailModal(){
 }
 function renderMailRows(){
   const c = mailCfg||{}, first = mailRowsData[0];
-  document.getElementById('mailPreviewBox').textContent = `From: ${c.fromName?c.fromName+' ':''}<${c.user}>${c.bcc?'   ·   Copy (BCC): '+c.bcc:''}\nSubject: ${mailFill(c.subject, first.client, first.review)}\n\n${mailBodyText(first.client, first.review)}\n\n[ Review PDF attached ]    (preview shows the first client)`;
+  document.getElementById('mailPreviewBox').innerHTML = `<div style="font:12px Arial;color:#555;margin-bottom:8px;">From: ${mailEsc((c.fromName?c.fromName+' ':'')+'<'+c.user+'>')}${c.bcc?' &nbsp;·&nbsp; Copy (BCC): '+mailEsc(c.bcc):''}<br>Subject: <b>${mailEsc(mailFill(c.subject, first.client, first.review))}</b> &nbsp;·&nbsp; [ review PDF attached ] &nbsp;·&nbsp; preview shows the first client</div><div style="border-top:1px solid #ddd;padding-top:10px;">${mailHtml(first.client, first.review)}</div>`;
   document.getElementById('mailRows').innerHTML = mailRowsData.map((r,i)=>{
     const st = r.status || (!r.ok ? (r.email?'Invalid email':'No email') : r.sent ? 'Already sent '+isoToDmy(isoLocal(new Date(r.sent))) : '');
     return `<tr><td><input type="checkbox" data-mailrow="${i}" ${r.checked?'checked':''} ${(!r.ok||mailBusy)?'disabled':''}></td><td>${esc(r.client.name||'')}</td><td>${esc(r.email)}</td><td class="muted" style="font-size:12px;">${esc(reviewPdfBaseName(r.client,r.review))}.pdf</td><td id="mailSt${i}" style="font-size:12.5px;">${esc(st)}</td></tr>`;
@@ -5069,7 +5108,7 @@ async function mailSendAll(){
     try{
       const doc = new jspdf.jsPDF({unit:'pt', format:'letter'}); addClientReviewToPdf(doc, r.client, r.review, true);
       const b64 = doc.output('datauristring').split(',')[1];
-      res = await mailPost('/api/mail/send',{to:r.email, subject:mailFill(mailCfg.subject, r.client, r.review), text:mailBodyText(r.client, r.review), filename:reviewPdfBaseName(r.client,r.review)+'.pdf', pdf:b64});
+      res = await mailPost('/api/mail/send',{to:r.email, subject:mailFill(mailCfg.subject, r.client, r.review), text:mailBodyText(r.client, r.review), html:mailHtml(r.client, r.review), filename:reviewPdfBaseName(r.client,r.review)+'.pdf', pdf:b64});
     }catch(e){ res = {ok:false, error:(e&&e.message)||'error'}; }
     if(res.ok){
       sent++; r.sent = Date.now(); r.checked = false; r.status = 'Sent ✓';

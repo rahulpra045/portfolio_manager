@@ -1,6 +1,6 @@
 {
-  "build": 104,
-  "version": "3 Dec 2026 (4)",
-  "notes": "Email signature now fills {firm}, {name}, {session}",
-  "sha256": "55c4eb264e8e1f77eb8ec64c08d44dcce5422277c55abec3667f8ae053f7db1c"
+  "build": 105,
+  "version": "3 Dec 2026 (5)",
+  "notes": "Emails use the firm block (name, ARN/SIF, mobile, investor info, disclaimer)",
+  "sha256": "e1c135aae19bb0742472407ee921a6cd28e7387eb0f5510051d6bf1a683a8857"
 }
