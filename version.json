@@ -1,6 +1,6 @@
 {
-  "build": 101,
-  "version": "3 Dec 2026",
-  "notes": "Review Register DOB is a real Excel date (d-mmm-yyyy)",
-  "sha256": "702a84ee4dd002b60ba6c31bb91d67e38f00ddfc869d87ea4cfaf8576d586458"
+  "build": 102,
+  "version": "3 Dec 2026 (2)",
+  "notes": "Theme switch: Auto / Light / Dark",
+  "sha256": "99d2b972340a99fb388a67ef6368b028092ef94c479b3bb1147a440d6d08c6e0"
 }

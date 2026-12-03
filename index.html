@@ -14,7 +14,7 @@
   --radius:12px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Arial, sans-serif;
 }
-:root:not([data-theme="light"]){ }
+:root[data-theme="light"]{ color-scheme:light; }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     color-scheme:dark;
@@ -302,6 +302,7 @@ select.small-input{width:auto !important;}
     <div class="nav-item" data-view="firm"><span class="nav-icon">&#127970;</span> Firm Settings</div>
     <div class="nav-item" data-view="logs"><span class="nav-icon">&#128466;</span> Logs</div>
     <div class="nav-item" data-view="help"><span class="nav-icon">&#9432;</span> How this works</div>
+    <div class="nav-item" id="themeItem" title="Switch between light, dark and automatic (follows your computer)"><span class="nav-icon" id="themeIcon">&#127769;</span> <span id="themeLabel">Theme: Auto</span></div>
     <div class="nav-item" id="exitAppItem" style="display:none;"><span class="nav-icon">&#9211;</span> Exit application</div>
   </div>
 
@@ -4756,8 +4757,8 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 101;
-const APP_VERSION_LABEL = '3 Dec 2026';
+const APP_BUILD = 102;
+const APP_VERSION_LABEL = '3 Dec 2026 (2)';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
   return r.json();
@@ -4924,6 +4925,28 @@ function renderImportHistory(){
 }
 document.addEventListener('click', e=>{ const b = e.target.closest && e.target.closest('[data-undo]'); if(b){ b.disabled = true; undoImport(b.getAttribute('data-undo')).finally(()=>{ b.disabled = false; }); } });
 
+
+
+/* ---------------- theme switch (Auto -> Light -> Dark) ---------------- */
+(function(){
+  const KEY='prm_theme';
+  function read(){ try{ return localStorage.getItem(KEY)||'auto'; }catch(e){ return 'auto'; } }
+  function apply(mode){
+    const root=document.documentElement;
+    if(mode==='light'||mode==='dark') root.setAttribute('data-theme',mode); else root.removeAttribute('data-theme');
+    const lab=document.getElementById('themeLabel'), ico=document.getElementById('themeIcon');
+    if(lab) lab.textContent='Theme: '+(mode==='light'?'Light':mode==='dark'?'Dark':'Auto');
+    if(ico) ico.innerHTML = mode==='light' ? '&#9728;&#65039;' : mode==='dark' ? '&#127769;' : '&#127763;';
+  }
+  apply(read());
+  document.addEventListener('DOMContentLoaded',()=>apply(read()));
+  document.addEventListener('click',e=>{
+    if(!(e.target.closest && e.target.closest('#themeItem'))) return;
+    const next={auto:'light',light:'dark',dark:'auto'}[read()]||'light';
+    try{ localStorage.setItem(KEY,next); }catch(err){}
+    apply(next);
+  });
+})();
 
 /* ---------------- Review Register ---------------- */
 function reviewRegisterRows(onlyIds){
