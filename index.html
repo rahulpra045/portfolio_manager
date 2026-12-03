@@ -4756,8 +4756,8 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 100;
-const APP_VERSION_LABEL = '2 Dec 2026 (3)';
+const APP_BUILD = 101;
+const APP_VERSION_LABEL = '3 Dec 2026';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
   return r.json();
@@ -4941,10 +4941,19 @@ function reviewRegisterRows(onlyIds){
 }
 function isoToDmy(iso){ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||''); if(!m) return iso||''; const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return (+m[3])+'-'+MON[+m[2]-1]+'-'+m[1]; }  // e.g. 2-Dec-1984
 function renderRegisterCount(){ const e=document.getElementById('regCount'); if(e) e.textContent = reviewRegisterRows().length+' review(s) in the register'; }
+function registerDobAsDates(ws, rows){   // DOB column as real Excel dates shown as d-mmm-yyyy (e.g. 2-Dec-1984)
+  const MON={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+  rows.forEach((r,i)=>{
+    const m=/^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/.exec(r['DOB']||''); if(!m||!(m[2] in MON)) return;
+    const serial=(Date.UTC(+m[3],MON[m[2]],+m[1])-Date.UTC(1899,11,30))/86400000;
+    const ref=XLSX.utils.encode_cell({r:i+1,c:3}); ws[ref]={t:'n', v:serial, z:'d-mmm-yyyy'};
+  });
+}
 function reviewRegisterBlob(onlyIds){
   const rows=reviewRegisterRows(onlyIds);
   const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{'Client ID':'','Client Name':'','Email':'','DOB':'','Review Month':'','PDF File Name':''}]);
-  ws['!cols']=[{wch:14},{wch:32},{wch:30},{wch:12},{wch:13},{wch:46}];
+  registerDobAsDates(ws, rows);
+  ws['!cols']=[{wch:14},{wch:32},{wch:30},{wch:13},{wch:13},{wch:46}];
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Review Register');
   return new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }

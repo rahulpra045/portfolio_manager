@@ -1,6 +1,6 @@
 {
-  "build": 100,
-  "version": "2 Dec 2026 (3)",
-  "notes": "Review Register DOB shown as 2-Dec-1984",
-  "sha256": "43ed2d4eb1770a3c50a88ce2cb42a75b840b819bd464ea6a828a3082e9d0e529"
+  "build": 101,
+  "version": "3 Dec 2026",
+  "notes": "Review Register DOB is a real Excel date (d-mmm-yyyy)",
+  "sha256": "702a84ee4dd002b60ba6c31bb91d67e38f00ddfc869d87ea4cfaf8576d586458"
 }
