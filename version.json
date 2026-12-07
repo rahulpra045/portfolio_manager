@@ -1,6 +1,6 @@
 {
-  "build": 113,
+  "build": 114,
   "version": "7 Dec 2026",
-  "notes": "Birthday mail falls back to the latest review when none is near the birthday",
-  "sha256": "e58d495d773d3f73b0ebfaa4ac313d99e270dcd75eea2a4409105d746aa19ad2"
+  "notes": "Email and Birthday mail moved to their own Email screen",
+  "sha256": "be9290ca51084a1d4ef07c31d98d10e5b2569d59c749cb87fcd5dc655a757ccc"
 }

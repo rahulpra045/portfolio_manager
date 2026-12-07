@@ -303,6 +303,7 @@ select.small-input{width:auto !important;}
     <div class="nav-item" data-view="master"><span class="nav-icon">&#128101;</span> Client Master</div>
     <div class="nav-item" data-view="policy"><span class="nav-icon">&#128220;</span> Policy Rules</div>
     <div class="nav-item" data-view="funds"><span class="nav-icon">&#128176;</span> Fund Master</div>
+    <div class="nav-item" data-view="email" id="emailNav" style="display:none;"><span class="nav-icon">&#9993;</span> Email</div>
     <div class="nav-item" data-view="firm"><span class="nav-icon">&#127970;</span> Firm Settings</div>
     <div class="nav-item" data-view="logs"><span class="nav-icon">&#128466;</span> Logs</div>
     <div class="nav-item" data-view="help"><span class="nav-icon">&#9432;</span> How this works</div>
@@ -526,8 +527,48 @@ select.small-input{width:auto !important;}
         <div class="modal-actions"><button class="btn btn-primary" id="saveFirmSettingsBtn">Save Firm Settings</button></div>
       </div>
 
+      <h1 style="margin-top:28px; font-size:18px;">Review Register</h1>
+      <div class="subtitle">One row for every review in the app (from Excel imports, Prepare Reviews, Old Data or created by hand): Client ID, Client Name, Email, DOB, Review Month (financial session, e.g. 2026-27) and the PDF file name. This button gives the full list of all reviews. After every import a separate register with only that import's reviews is saved automatically, named with the date and time (in the review folder for Prepare Reviews).</div>
+      <div class="card" style="max-width:760px;"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><button class="btn btn-primary" id="regDownloadBtn">Download full register of all reviews (Excel)</button><span class="muted" id="regCount"></span></div>
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);"><div class="muted" style="font-size:12.5px;margin-bottom:8px;">Email blank for some clients? Choose your client list Excel (the one with Name, Client ID/PAN and Email columns). Emails and mobile numbers are filled in only where they are empty; nothing is overwritten.</div><button class="btn" id="regFillBtn">Fill missing emails from a client list…</button><input type="file" id="regFillFile" accept=".xlsx,.xls,.csv" style="display:none;"> <span class="muted" id="regFillMsg" style="margin-left:8px;"></span></div></div>
+
+      <h1 style="margin-top:28px; font-size:18px;">Recent imports</h1>
+      <div class="subtitle">Every Excel import can be undone. Undo removes the reviews (and the new clients) that import added.</div>
+      <div class="card" style="max-width:760px;"><div class="table-wrap"><table><thead><tr><th>When</th><th>Import</th><th>Added</th><th></th></tr></thead><tbody id="importHistoryBody"></tbody></table></div></div>
+
+      <h1 style="margin-top:28px; font-size:18px;">Backup &amp; Restore</h1>
+      <div class="subtitle">Export everything (clients, reviews, policy, fund master, firm settings) to one JSON file, or restore from one — use this to move data between the hosted version and the desktop app.</div>
+      <div class="card" style="max-width:640px;">
+        <div class="modal-actions" style="justify-content:flex-start; gap:10px;">
+          <button class="btn" id="exportAllJsonBtn">Export all data (JSON)</button>
+          <button class="btn" id="importAllJsonBtn">Import from JSON…</button>
+          <input type="file" id="importAllJsonFile" accept=".json,application/json" style="display:none;">
+        </div>
+        <div class="muted" style="font-size:12px; margin-top:8px;">Importing adds or overwrites records that have the same ID; it never deletes anything.</div>
+      </div>
+
+      <div id="updateCard" style="display:none;">
+        <h1 style="margin-top:28px; font-size:18px;">Application updates</h1>
+        <div class="subtitle">Check whether a newer version of this application is available and install it without reinstalling. Your data is never touched by an update.</div>
+        <div class="card" style="max-width:640px;">
+          <div id="updCurrent" style="font-size:13px; margin-bottom:10px;"></div>
+          <div class="modal-actions" style="justify-content:flex-start; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-primary" id="updCheckBtn">Check for updates</button>
+            <button class="btn" id="updFileBtn" title="Install an update from an index.html file you were given">Update from a file…</button>
+            <button class="btn" id="updRollbackBtn" title="Go back to the version that was running before the last update">Roll back</button>
+            <input type="file" id="updFile" accept=".html,text/html" style="display:none;">
+          </div>
+          <div id="updMsg" class="muted" style="font-size:12.5px; margin-top:10px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HELP VIEW -->
+    <div class="view" id="view-email">
+      <h1>Email</h1>
+      <div class="subtitle">Send review PDFs to clients, and the automatic birthday mails.</div>
       <div id="mailCard" style="display:none;">
-        <h1 style="margin-top:28px; font-size:18px;">Email to clients (Gmail)</h1>
+        <h1 style="margin-top:8px; font-size:18px;">Email to clients (Gmail)</h1>
         <div class="subtitle">Send review PDFs to clients straight from the app. Uses a Gmail / Google Workspace address with an <strong>app password</strong>. The password is stored only on the main laptop and is never shown again. Other laptops send through the main laptop's account.</div>
         <div class="card" style="max-width:760px;">
           <div class="form-grid">
@@ -567,43 +608,8 @@ select.small-input{width:auto !important;}
         <div class="card" style="max-width:980px;padding:0;"><div style="max-height:360px;overflow:auto;"><table class="tbl" style="width:100%;"><thead><tr><th style="width:110px;">Date</th><th>Client</th><th>Email</th><th>Review</th><th>Result</th></tr></thead><tbody id="bdayRows"></tbody></table></div></div>
       </div>
 
-      <h1 style="margin-top:28px; font-size:18px;">Review Register</h1>
-      <div class="subtitle">One row for every review in the app (from Excel imports, Prepare Reviews, Old Data or created by hand): Client ID, Client Name, Email, DOB, Review Month (financial session, e.g. 2026-27) and the PDF file name. This button gives the full list of all reviews. After every import a separate register with only that import's reviews is saved automatically, named with the date and time (in the review folder for Prepare Reviews).</div>
-      <div class="card" style="max-width:760px;"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><button class="btn btn-primary" id="regDownloadBtn">Download full register of all reviews (Excel)</button><span class="muted" id="regCount"></span></div>
-        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);"><div class="muted" style="font-size:12.5px;margin-bottom:8px;">Email blank for some clients? Choose your client list Excel (the one with Name, Client ID/PAN and Email columns). Emails and mobile numbers are filled in only where they are empty; nothing is overwritten.</div><button class="btn" id="regFillBtn">Fill missing emails from a client list…</button><input type="file" id="regFillFile" accept=".xlsx,.xls,.csv" style="display:none;"> <span class="muted" id="regFillMsg" style="margin-left:8px;"></span></div></div>
-
-      <h1 style="margin-top:28px; font-size:18px;">Recent imports</h1>
-      <div class="subtitle">Every Excel import can be undone. Undo removes the reviews (and the new clients) that import added.</div>
-      <div class="card" style="max-width:760px;"><div class="table-wrap"><table><thead><tr><th>When</th><th>Import</th><th>Added</th><th></th></tr></thead><tbody id="importHistoryBody"></tbody></table></div></div>
-
-      <h1 style="margin-top:28px; font-size:18px;">Backup &amp; Restore</h1>
-      <div class="subtitle">Export everything (clients, reviews, policy, fund master, firm settings) to one JSON file, or restore from one — use this to move data between the hosted version and the desktop app.</div>
-      <div class="card" style="max-width:640px;">
-        <div class="modal-actions" style="justify-content:flex-start; gap:10px;">
-          <button class="btn" id="exportAllJsonBtn">Export all data (JSON)</button>
-          <button class="btn" id="importAllJsonBtn">Import from JSON…</button>
-          <input type="file" id="importAllJsonFile" accept=".json,application/json" style="display:none;">
-        </div>
-        <div class="muted" style="font-size:12px; margin-top:8px;">Importing adds or overwrites records that have the same ID; it never deletes anything.</div>
-      </div>
-
-      <div id="updateCard" style="display:none;">
-        <h1 style="margin-top:28px; font-size:18px;">Application updates</h1>
-        <div class="subtitle">Check whether a newer version of this application is available and install it without reinstalling. Your data is never touched by an update.</div>
-        <div class="card" style="max-width:640px;">
-          <div id="updCurrent" style="font-size:13px; margin-bottom:10px;"></div>
-          <div class="modal-actions" style="justify-content:flex-start; gap:10px; flex-wrap:wrap;">
-            <button class="btn btn-primary" id="updCheckBtn">Check for updates</button>
-            <button class="btn" id="updFileBtn" title="Install an update from an index.html file you were given">Update from a file…</button>
-            <button class="btn" id="updRollbackBtn" title="Go back to the version that was running before the last update">Roll back</button>
-            <input type="file" id="updFile" accept=".html,text/html" style="display:none;">
-          </div>
-          <div id="updMsg" class="muted" style="font-size:12.5px; margin-top:10px;"></div>
-        </div>
-      </div>
     </div>
 
-    <!-- HELP VIEW -->
     <div class="view" id="view-logs">
       <h1>Logs</h1>
       <div class="subtitle">A permanent record of everything done in the application — what was added, changed, deleted, imported or downloaded, with the date and time. Logs cannot be edited or deleted here.</div>
@@ -750,7 +756,7 @@ select.small-input{width:auto !important;}
 
         <h2>Emailing reviews to clients (desktop app)</h2>
         <ul>
-          <li><strong>One-time setup:</strong> Firm Settings → <em>Email to clients (Gmail)</em>. Enter the sender Gmail address and a Google <em>app password</em>, the sender name, and the subject / message / sign-off. Every email also carries your firm block (name, ARN / SIF, mobile, investor information and disclaimer) automatically. Use <code>{name}</code>, <code>{session}</code> and <code>{firm}</code> in the text. Press <strong>Send test to myself</strong> first.</li>
+          <li><strong>One-time setup:</strong> the <em>Email</em> menu → <em>Email to clients (Gmail)</em>. Enter the sender Gmail address and a Google <em>app password</em>, the sender name, and the subject / message / sign-off. Every email also carries your firm block (name, ARN / SIF, mobile, investor information and disclaimer) automatically. Use <code>{name}</code>, <code>{session}</code> and <code>{firm}</code> in the text. Press <strong>Send test to myself</strong> first.</li>
           <li><strong>Sending:</strong> use <strong>Preview email</strong> in the same card to see exactly what clients receive. To send, either click <strong>&#9993; Send mail</strong> on any review row (or inside an open review) to email just that client, or click <strong>Send mail</strong> at the top: search by name / PAN / client ID, tick the clients and press Send. Ticked rows on Portfolio Reviews come pre-selected. Each client gets their own review PDF. Clients need an email address, which you can add in Client Master.</li>
           <li>Clients with no valid email are skipped. Anyone already emailed is left unticked so nobody gets the same review twice by accident. Every send is recorded in the Logs.</li>
           <li>Mail is always sent from the main laptop's Gmail account, so other laptops can send too without storing the password. The hosted web version cannot send mail.</li>
@@ -4848,7 +4854,7 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 113;
+const APP_BUILD = 114;
 const APP_VERSION_LABEL = '7 Dec 2026';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
@@ -4919,7 +4925,7 @@ async function exitApplication(){
   const msg = 'Exit the application on this laptop?';
   if(!(await askConfirm(msg,'Exit'))) return;
   let bgRes = {}; try{ bgRes = await (await fetch('/api/exit',{method:'POST'})).json(); }catch(e){}
-  if(bgRes && bgRes.background){ document.body.innerHTML = '<div style="font-family:system-ui,sans-serif;padding:60px;text-align:center;color:#8a93a6;"><h2 style="color:inherit;">Window closed</h2><p>The app keeps running in the background so birthday mails can go out. You can close this window. To stop it, turn off "Start with Windows and keep running in the background" in Firm Settings.</p></div>'; setTimeout(()=>{ try{ window.close(); }catch(e){} }, 400); return; }
+  if(bgRes && bgRes.background){ document.body.innerHTML = '<div style="font-family:system-ui,sans-serif;padding:60px;text-align:center;color:#8a93a6;"><h2 style="color:inherit;">Window closed</h2><p>The app keeps running in the background so birthday mails can go out. You can close this window. To stop it, turn off "Start with Windows and keep running in the background" on the Email screen.</p></div>'; setTimeout(()=>{ try{ window.close(); }catch(e){} }, 400); return; }
   document.body.innerHTML = '<div style="font-family:system-ui,sans-serif;padding:60px;text-align:center;color:#8a93a6;"><h2 style="color:inherit;">Application closed</h2><p>You can close this window. To use the app again, start Portfolio Review Manager.</p></div>';
   setTimeout(()=>{ try{ window.close(); }catch(e){} }, 400);
 }
@@ -5127,6 +5133,7 @@ ${f.mobile?`<div style="font-size:14px;color:#222;margin:0 0 12px 0;"><b>Mob:</b
 async function initMailCard(){
   if(!window.PRM_DESKTOP) return;
   document.getElementById('mailCard').style.display='';
+  document.getElementById('emailNav').style.display='';
   document.getElementById('sendMailBtn').style.display='';
   const c = await mailLoadCfg(); if(!c) return;
   document.getElementById('mail_user').value=c.user||''; document.getElementById('mail_from').value=c.fromName||'';
@@ -5179,7 +5186,7 @@ async function mailSendOneFor(revId){
   const raw = reviewsById[revId]; if(!raw){ toast('Review not found.'); return; }
   const client = clientsById[raw.clientId]; if(!client){ toast('Client not found.'); return; }
   const c = await mailLoadCfg();
-  if(!c || !c.configured){ toast('Set up Email first: Firm Settings → Email to clients.'); return; }
+  if(!c || !c.configured){ toast('Set up Email first (Email menu on the left).'); return; }
   const email = (client.email||'').trim();
   if(!mailValidEmail(email)){ toast(`${client.name} has no valid email. Add it in Client Master (Email field), then try again.`); return; }
   const review = {id:revId, ...raw};
@@ -5193,7 +5200,7 @@ async function mailSendOneFor(revId){
 }
 async function openMailModal(){
   const c = await mailLoadCfg();
-  if(!c || !c.configured){ toast('Set up Email first: Firm Settings → Email to clients.'); return; }
+  if(!c || !c.configured){ toast('Set up Email first (Email menu on the left).'); return; }
   const entries = getFilteredReviewEntries(true);
   if(!entries.length){ toast('No reviews to send with the current filters.'); return; }
   mailRowsData = entries.map(e=>{
