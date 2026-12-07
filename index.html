@@ -4822,7 +4822,7 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 109;
+const APP_BUILD = 110;
 const APP_VERSION_LABEL = '7 Dec 2026';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
@@ -5171,7 +5171,7 @@ async function openMailModal(){
   if(!entries.length){ toast('No reviews to send with the current filters.'); return; }
   mailRowsData = entries.map(e=>{
     const email = (e.client.email||'').trim(), ok = mailValidEmail(email);
-    return {client:e.client, review:e.review, email, ok, sent:e.review.mailSentAt||0, status:'', checked: ok && !e.review.mailSentAt && selReviews.has(e.review.id)};
+    return {client:e.client, review:e.review, email, ok, sent:e.review.mailSentAt||0, status:'', checked: selReviews.has(e.review.id)};
   });
   document.getElementById('mailSearch').value='';
   renderMailRows();
@@ -5190,8 +5190,8 @@ function renderMailRows(){
   mailUpdateSummary();
 }
 function mailUpdateSummary(){
-  const n = mailRowsData.filter(r=>r.checked).length, noMail = mailRowsData.filter(r=>!r.ok).length;
-  document.getElementById('mailSummary').textContent = `${mailRowsData.length} listed · ${n} selected` + (noMail?` · ${noMail} without a valid email`:'');
+  const n = mailRowsData.filter(r=>r.checked && r.ok).length, noMail = mailRowsData.filter(r=>!r.ok).length, selNoMail = mailRowsData.filter(r=>r.checked && !r.ok).length;
+  document.getElementById('mailSummary').textContent = `${mailRowsData.length} listed · ${n} selected` + (selNoMail?` (${selNoMail} selected without email — can't be sent)`:'') + (noMail?` · ${noMail} without a valid email`:'');
   const go = document.getElementById('mailSendGo'); go.disabled = mailBusy || n===0; go.textContent = mailBusy ? 'Sending…' : `Send ${n} email${n===1?'':'s'}`;
 }
 async function mailSendAll(){
