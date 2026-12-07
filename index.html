@@ -551,7 +551,7 @@ select.small-input{width:auto !important;}
 
       <div id="bdayCard" style="display:none;">
         <h1 style="margin-top:28px; font-size:18px;">Birthday mail (automatic)</h1>
-        <div class="subtitle">Every day at the time you choose, the app finds clients whose birthday is today and emails each one their review PDF (the review prepared for this birthday), using the message above. Every day is written to the log below, including days with no birthdays. <strong>It only runs while the app is open on the main laptop</strong> (keep it open and the computer awake at that time).</div>
+        <div class="subtitle">Every day at the time you choose, the app finds clients whose birthday is today and emails each one their review PDF (the review prepared for this birthday), using the message above. Every day is written to the log below, including days with no birthdays. The review PDFs are prepared by this app (for birthdays in the next 45 days, refreshed whenever you open it). The mails are then sent by the app's background service on the main laptop.</div>
         <div class="card" style="max-width:760px;">
           <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
             <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="bday_on"> Send birthday mails automatically</label>
@@ -560,6 +560,8 @@ select.small-input{width:auto !important;}
             <button class="btn" id="bdayRunBtn">Check today's birthdays now</button>
             <span class="muted" id="bdayMsg"></span>
           </div>
+          <div id="bdayBgRow" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);"><label style="display:flex;gap:8px;align-items:flex-start;"><input type="checkbox" id="bday_bg" style="margin-top:3px;"> <span><strong>Start with Windows and keep running in the background</strong> <span class="muted" id="bdayBgNote"></span><br><span class="muted" style="font-size:12.5px;">With this on, the mails go out on the birthday even if you never open the app — the laptop only has to be on (signed in to Windows) at or after the send time. Closing the app window then no longer stops the app.</span></span></label></div>
+          <div class="muted" style="font-size:12.5px;margin-top:10px;" id="bdayQueueMsg"></div>
         </div>
         <div style="display:flex;align-items:center;gap:12px;margin:16px 0 8px;flex-wrap:wrap;"><h1 style="font-size:16px;margin:0;">Birthday mail log</h1><button class="btn btn-sm" id="bdayDownloadBtn">Download log (Excel)</button><span class="muted" id="bdayCount"></span></div>
         <div class="card" style="max-width:980px;padding:0;"><div style="max-height:360px;overflow:auto;"><table class="tbl" style="width:100%;"><thead><tr><th style="width:110px;">Date</th><th>Client</th><th>Email</th><th>Review</th><th>Result</th></tr></thead><tbody id="bdayRows"></tbody></table></div></div>
@@ -4846,7 +4848,7 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 111;
+const APP_BUILD = 112;
 const APP_VERSION_LABEL = '7 Dec 2026';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
@@ -4916,7 +4918,8 @@ async function exitApplication(){
   try{ const st = await (await fetch('/api/status',{cache:'no-store'})).json(); mode = st.mode||'main'; }catch(e){}
   const msg = 'Exit the application on this laptop?';
   if(!(await askConfirm(msg,'Exit'))) return;
-  try{ await fetch('/api/exit',{method:'POST'}); }catch(e){}
+  let bgRes = {}; try{ bgRes = await (await fetch('/api/exit',{method:'POST'})).json(); }catch(e){}
+  if(bgRes && bgRes.background){ document.body.innerHTML = '<div style="font-family:system-ui,sans-serif;padding:60px;text-align:center;color:#8a93a6;"><h2 style="color:inherit;">Window closed</h2><p>The app keeps running in the background so birthday mails can go out. You can close this window. To stop it, turn off "Start with Windows and keep running in the background" in Firm Settings.</p></div>'; setTimeout(()=>{ try{ window.close(); }catch(e){} }, 400); return; }
   document.body.innerHTML = '<div style="font-family:system-ui,sans-serif;padding:60px;text-align:center;color:#8a93a6;"><h2 style="color:inherit;">Application closed</h2><p>You can close this window. To use the app again, start Portfolio Review Manager.</p></div>';
   setTimeout(()=>{ try{ window.close(); }catch(e){} }, 400);
 }
@@ -5302,61 +5305,54 @@ async function bdaySaveDay(iso, doc){
   if(!db) return;
   try{ await db.collection('bdaylog').doc(iso).set(doc); }catch(e){ console.error('bday log write', e); }
 }
-async function bdayRun(manual){
-  if(bdayRunning) return; const cfg = bdayCfg(); if(!manual && !cfg.on) return;
-  const msg = document.getElementById('bdayMsg');
-  const c = await mailLoadCfg();
-  if(!c || !c.configured){ if(msg) msg.textContent = 'Email is not set up yet (see Email to clients above).'; return; }
-  const today = isoLocal(new Date());
-  const existing = bdayLogs[today];
-  if(!manual && existing) return;
-  bdayRunning = true; if(msg) msg.textContent = 'Checking birthdays…';
-  try{
-    // days the app was not open: list who had a birthday so they can be mailed by hand
-    if(!manual){
-      const dates = Object.keys(bdayLogs).sort(); let from = dates.length ? dates[dates.length-1] : (cfg.since||today);
-      let d = new Date(from+'T00:00:00'); d.setDate(d.getDate()+1);
-      for(let n=0; n<31; n++){
-        const iso = isoLocal(d); if(iso>=today) break;
-        if(!bdayLogs[iso] && iso>=(cfg.since||iso)){
-          const bl = bdayClientsOn(iso);
-          await bdaySaveDay(iso, {date:iso, ts:Date.now(), kind:'missed', summary:'App was not open on this day — birthday mails were not sent automatically.', entries: bl.map(({id,c:cl})=>({clientId:cl.clientId||id, name:cl.name||'', email:(cl.email||'').trim(), review:'', result:'Not sent', message:'App was not open — send manually'}))});
-        }
-        d.setDate(d.getDate()+1);
-      }
-    }
-    const list = bdayClientsOn(today);
-    const entries = (existing && existing.entries ? existing.entries.slice() : []);
-    const sentIds = new Set(entries.filter(e=>e.result==='Sent').map(e=>String(e.clientId)));
-    await bdaySaveDay(today, {date:today, ts:Date.now(), kind: manual?'manual':'auto', summary:'Running…', entries});
-    let sent=0, failed=0, skipped=0;
-    for(const {id,c:cl} of list){
-      const cid = String(cl.clientId||id); if(sentIds.has(cid)) continue;
-      const email=(cl.email||'').trim(); const rev = bdayReviewFor(id, cl, today);
-      const e = {clientId:cid, name:cl.name||'', email, dob:cl.dob||'', review: rev?sessionLabel(reviewDoneIso(rev)):'', pdf: rev?reviewPdfBaseName(cl, rev)+'.pdf':'', result:'', message:''};
-      if(!mailValidEmail(email)){ e.result='Skipped'; e.message = email ? 'Invalid email address' : 'No email on file'; skipped++; }
-      else if(!rev){ e.result='Skipped'; e.message='No review found for this birthday (review not prepared)'; skipped++; }
-      else {
-        const r = await mailDeliver(cl, {id:rev.id, ...rev});
-        if(r.ok){ e.result='Sent'; e.message='Review PDF emailed to '+email; sent++; } else { e.result='Failed'; e.message=r.error||'error'; failed++; }
-        await new Promise(z=>setTimeout(z,400));
-      }
-      const k = entries.findIndex(x=>String(x.clientId)===cid); if(k>=0) entries[k]=e; else entries.push(e);
-    }
-    const tot = entries.length;
-    const summary = !tot ? 'No client has a birthday today.' : `${tot} birthday${tot===1?'':'s'} today — ${entries.filter(x=>x.result==='Sent').length} sent` + (failed?`, ${failed} failed`:'') + (skipped?`, ${skipped} skipped`:'') + '.';
-    await bdaySaveDay(today, {date:today, ts:Date.now(), kind: manual?'manual':'auto', summary, entries});
-    if(msg) msg.textContent = summary;
-    logEvent('Emailed','Birthday mail','Birthday mail run '+today, summary);
-  }catch(err){ console.error(err); if(msg) msg.textContent = 'Birthday check failed: '+((err&&err.message)||err); }
-  finally{ bdayRunning = false; }
+// The app prepares, for every client whose birthday falls in the next 45 days, the email + review PDF and hands it to the
+// background service on the main laptop, which mails it on the birthday even when this window is closed.
+function bdayHash(str){ let h=5381; for(let i=0;i<str.length;i++){ h=((h<<5)+h+str.charCodeAt(i))|0; } return String(h>>>0); }
+function bdayUpcoming(days){
+  const out=[]; const base=new Date(); base.setHours(12,0,0,0);
+  for(let n=0;n<=days;n++){
+    const d=new Date(base); d.setDate(d.getDate()+n); const iso=isoLocal(d);
+    bdayClientsOn(iso).forEach(x=>out.push({iso, ...x}));
+  }
+  return out;
 }
-function bdayTick(){
-  if(!window.PRM_DESKTOP || !bdayIsMain || !bdayLoaded || bdayRunning) return;
+let bdayQueueBusy = false;
+async function bdayQueueSync(){
+  if(bdayQueueBusy || !window.PRM_DESKTOP || !bdayIsMain || typeof jspdf==='undefined') return;
   if(!Object.keys(clientsById).length || !Object.keys(reviewsById).length) return;
-  const cfg = bdayCfg(); if(!cfg.on) return;
-  if(bdayNowHm() < cfg.time) return;
-  bdayRun(false);
+  if(!bdayCfg().on) return;
+  const cfg = await mailLoadCfg(); if(!cfg || !cfg.configured) return;
+  bdayQueueBusy = true; const msg = document.getElementById('bdayQueueMsg');
+  try{
+    const have = {}; try{ const r = await (await fetch('/api/bday/queue',{cache:'no-store'})).json(); (r.items||[]).forEach(x=>{ have[x.key]=x.sig; }); }catch(e){ return; }
+    const tmpl = {s:cfg.subject,b:cfg.body,g:cfg.signature,c:cfg.commissionLink,d:cfg.disclaimer,f:cfg.fromName};
+    const {bdayMail, logPinHash, ...firm} = firmSettings||{};
+    let ready=0, noRev=0, noMail=0, wrote=0; const up = bdayUpcoming(45);
+    for(const {iso,id,c:cl} of up){
+      if(!mailValidEmail(cl.email)){ noMail++; continue; }
+      const rev = bdayReviewFor(id, cl, iso); if(!rev){ noRev++; continue; }
+      const {mailSentAt, mailSentTo, ...revClean} = rev;
+      const sig = bdayHash(JSON.stringify([revClean, {n:cl.name,e:cl.email,d:cl.dob}, tmpl, firm]));
+      const key = iso+'_'+String(cl.clientId||id).replace(/[^A-Za-z0-9_\-]/g,'_');
+      ready++;
+      if(have[key]===sig) continue;
+      const review = {id:rev.id, ...rev};
+      const doc = new jspdf.jsPDF({unit:'pt', format:'letter'}); addClientReviewToPdf(doc, cl, review, true);
+      const pdf = doc.output('datauristring').split(',')[1];
+      mailCfg = cfg;
+      const r = await mailPost('/api/bday/queue',{key, sig, birthday:iso, clientId:String(cl.clientId||id), reviewId:rev.id, name:cl.name||'', review:sessionLabel(reviewDoneIso(rev)), subject:mailFill(cfg.subject, cl, review), text:mailBodyText(cl, review), html:mailHtml(cl, review), filename:reviewPdfBaseName(cl, review)+'.pdf', pdf});
+      if(r.ok) wrote++;
+      await new Promise(z=>setTimeout(z,30));
+    }
+    if(msg) msg.textContent = `Prepared for the next 45 days: ${ready} birthday mail${ready===1?'':'s'} ready` + (noRev?`, ${noRev} without a review yet`:'') + (noMail?`, ${noMail} without a valid email`:'') + '.';
+  }catch(e){ console.error('bday queue', e); }
+  finally{ bdayQueueBusy=false; }
+}
+async function bdayRun(){
+  const msg = document.getElementById('bdayMsg'); msg.textContent = 'Checking birthdays…';
+  await bdayQueueSync();
+  const r = await mailPost('/api/bday/run', {});
+  msg.textContent = r.ok ? r.summary : ('Could not run: '+(r.error||'error'));
 }
 function bdayFmtDate(iso){ return isoToDmy(iso); }
 function renderBdayCard(){
@@ -5407,21 +5403,28 @@ async function bdaySave(){
   await saveFirmSettingsToDb();
   logEvent('Modified','Firm Settings','Birthday mail', on ? `Automatic birthday mail ON at ${time}` : 'Automatic birthday mail OFF');
   document.getElementById('bdayMsg').textContent = on ? `On — runs daily at ${time} while the app is open.` : 'Off.';
-  bdayTick();
+  bdayQueueSync();
 }
 async function initBdayCard(){
   if(!window.PRM_DESKTOP) return;
   document.getElementById('bdayCard').style.display='';
   try{ const st = await (await fetch('/api/status',{cache:'no-store'})).json(); bdayIsMain = (st.mode||'main')==='main'; }catch(e){ bdayIsMain = true; }
   const cfg = bdayCfg(); document.getElementById('bday_on').checked = cfg.on; document.getElementById('bday_time').value = cfg.time;
-  if(!bdayIsMain){ document.getElementById('bdayMsg').textContent = 'Birthday mails are sent by the main laptop; you can view the log here.'; }
+  if(!bdayIsMain){ document.getElementById('bdayMsg').textContent = 'Birthday mails are sent by the main laptop; you can view the log here.'; document.getElementById('bdayBgRow').style.display='none'; }
+  else { try{ const r = await (await fetch('/api/bday/background',{cache:'no-store'})).json(); const bg=document.getElementById('bday_bg'); bg.checked = !!r.on; if(!r.supported){ bg.disabled=true; document.getElementById('bdayBgNote').textContent='(Windows only)'; } }catch(e){} }
   renderBdayCard();
-  setInterval(bdayTick, 60000); setTimeout(bdayTick, 15000);
+  setInterval(bdayQueueSync, 10*60000); setTimeout(bdayQueueSync, 20000);
 }
+document.addEventListener('change', async e=>{
+  if(!e.target || e.target.id!=='bday_bg') return;
+  const on = e.target.checked; const r = await mailPost('/api/bday/background', {on});
+  document.getElementById('bdayMsg').textContent = r.ok ? (on ? 'The app will start with Windows and keep running in the background, so birthday mails go out even when the window is closed.' : 'Background running is off. The app now closes when you close its window.') : ('Could not change: '+(r.error||'error'));
+  if(!r.ok) e.target.checked = !on;
+});
 document.addEventListener('click', e=>{
   const t = e.target; if(!t || !t.id) return;
   if(t.id==='bdaySaveBtn') bdaySave();
-  else if(t.id==='bdayRunBtn'){ if(!bdayIsMain){ toast('Run this on the main laptop.'); return; } bdayRun(true); }
+  else if(t.id==='bdayRunBtn'){ if(!bdayIsMain){ toast('Run this on the main laptop.'); return; } bdayRun(); }
   else if(t.id==='bdayDownloadBtn') bdayDownloadLog();
 });
 window.addEventListener('load', ()=>{ initBdayCard(); });

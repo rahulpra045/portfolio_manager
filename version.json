@@ -1,6 +1,6 @@
 {
-  "build": 111,
+  "build": 112,
   "version": "7 Dec 2026",
-  "notes": "Automatic birthday mail with daily birthday mail log",
-  "sha256": "2ddb244925e45830efe5f0840f41f72c191ee2d9efda248246f533068eed991b"
+  "notes": "Birthday mail sent by background service even when app window is closed; start with Windows option",
+  "sha256": "27622809cbfe93070741c93161a607ab1e7630dd1f6fe8f07e2bf5631dcc1924"
 }
