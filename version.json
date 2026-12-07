@@ -1,6 +1,6 @@
 {
-  "build": 108,
+  "build": 109,
   "version": "7 Dec 2026",
-  "notes": "Send mail list: selected clients move to the top",
-  "sha256": "7d5df27125bfcd687378e334007d9b244508e094e65a647da200d0c902f48d0b"
+  "notes": "Portfolio Reviews: ticked clients stay selected while searching and move to the top",
+  "sha256": "6788cc873211c27015e37308212b5294ec064d65e74eedbc7cabfd9206c4ac07"
 }

@@ -2539,13 +2539,16 @@ function renderClientsView(){
     const rev = pickReview(id);
     if(!rev) return;
     const s = rev.snapshot;
-    if(search && !( (c.name||'').toLowerCase().includes(search) || (c.clientId||'').toLowerCase().includes(search) || (c.pan||'').toLowerCase().includes(search) )) return;
-    if(prF && s.priority!==prF) return;
-    if(acF && s.action!==acF) return;
+    if(!selReviews.has(rev.id)){   // ticked rows stay listed whatever the search / filters
+      if(search && !( (c.name||'').toLowerCase().includes(search) || (c.clientId||'').toLowerCase().includes(search) || (c.pan||'').toLowerCase().includes(search) )) return;
+      if(prF && s.priority!==prF) return;
+      if(acF && s.action!==acF) return;
+    }
     rows.push({id,c,rev,s});
   });
   rows.sort((a,b)=> (a.s.priority==='H'?0:a.s.priority==='M'?1:2) - (b.s.priority==='H'?0:b.s.priority==='M'?1:2));
   rows.splice(0, rows.length, ...applySort('reviews', rows));
+  rows.splice(0, rows.length, ...rows.filter(r=>selReviews.has(r.rev.id)), ...rows.filter(r=>!selReviews.has(r.rev.id)));   // ticked rows first
   updateSortIndicators('reviews');
   document.getElementById('clientsEmpty').style.display = (rows.length===0) ? 'block' : 'none';
   tbody.innerHTML = rows.map(({id,c,rev,s})=>`
@@ -2583,9 +2586,11 @@ function getFilteredReviewEntries(ignoreSel){
     const rev = pickReview(id);
     if(!rev) return;
     const s = rev.snapshot;
+    if(!(!ignoreSel && selReviews.has(rev.id))){
     if(search && !( (c.name||'').toLowerCase().includes(search) || (c.clientId||'').toLowerCase().includes(search) || (c.pan||'').toLowerCase().includes(search) )) return;
     if(prF && s.priority!==prF) return;
     if(acF && s.action!==acF) return;
+    }
     if(!ignoreSel && selReviews.size && !selReviews.has(rev.id)) return;   // ticked rows only
     entries.push({client:c, review:rev});
   });
@@ -4817,7 +4822,7 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 108;
+const APP_BUILD = 109;
 const APP_VERSION_LABEL = '7 Dec 2026';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
@@ -5544,7 +5549,7 @@ function syncSelectionUI(kind){
   const o = SEL[kind], vis = o.vis();
   // drop selections that are no longer in the visible list
   const visSet = new Set(vis);
-  [...o.set].forEach(id=>{ if(!visSet.has(id)) o.set.delete(id); });
+  if(kind!=='reviews') [...o.set].forEach(id=>{ if(!visSet.has(id)) o.set.delete(id); });
   const n = o.set.size;
   const all = document.getElementById(o.all), btn = document.getElementById(o.btn);
   if(all){ all.checked = vis.length>0 && n===vis.length; all.indeterminate = n>0 && n<vis.length; }
@@ -5567,6 +5572,7 @@ function wireSelection(kind){
     if(!cb.matches || !cb.matches(`input[data-sel="${kind}"]`)) return;
     if(cb.checked) o.set.add(cb.value); else o.set.delete(cb.value);
     syncSelectionUI(kind);
+    if(kind==='reviews') renderClientsView();
   });
   document.getElementById(o.btn).addEventListener('click', ()=>deleteSelected(kind));
 }
