@@ -1,6 +1,6 @@
 {
-  "build": 115,
+  "build": 116,
   "version": "7 Dec 2026",
-  "notes": "Birthday mail goes out at a random time inside a chosen window each day",
-  "sha256": "839dc37eca0057417aaeb915736d0f71319d120d722253d53ef48991cba4fe2d"
+  "notes": "Show mail queue button lists upcoming birthday mails",
+  "sha256": "cd69d9f1c00e7fe6065e785f455534a1b30fe99f1939e611e01ee59871ad4d43"
 }

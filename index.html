@@ -599,6 +599,7 @@ select.small-input{width:auto !important;}
             <label style="display:flex;gap:8px;align-items:center;">between <input type="time" id="bday_time" value="10:00" style="width:120px;"> and <input type="time" id="bday_to" value="12:00" style="width:120px;"></label>
             <button class="btn btn-primary" id="bdaySaveBtn">Save</button>
             <button class="btn" id="bdayRunBtn">Check today's birthdays now</button>
+            <button class="btn" id="bdayQueueBtn">Show mail queue</button>
             <span class="muted" id="bdayMsg"></span>
           </div>
           <div id="bdayBgRow" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);"><label style="display:flex;gap:8px;align-items:flex-start;"><input type="checkbox" id="bday_bg" style="margin-top:3px;"> <span><strong>Start with Windows and keep running in the background</strong> <span class="muted" id="bdayBgNote"></span><br><span class="muted" style="font-size:12.5px;">With this on, the mails go out on the birthday even if you never open the app — the laptop only has to be on (signed in to Windows) at or after the send time. Closing the app window then no longer stops the app.</span></span></label></div>
@@ -1034,6 +1035,15 @@ select.small-input{width:auto !important;}
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><input type="text" id="mailSearch" placeholder="Search by name, PAN or client ID…" autocomplete="off" style="flex:1;min-width:220px;"><span id="mailSummary" class="muted" style="font-size:12.5px;"></span></div>
     <div style="max-height:52vh;overflow:auto;border:1px solid var(--border);border-radius:8px;"><table class="tbl" style="width:100%;"><thead><tr><th style="width:34px;"><input type="checkbox" id="mailAll" title="Select all shown"></th><th>Client</th><th>Email</th><th>PDF</th><th>Status</th></tr></thead><tbody id="mailRows"></tbody></table></div>
     <div class="modal-actions" style="margin-top:12px;"><button class="btn" id="mailCancel">Close</button><button class="btn btn-primary" id="mailSendGo">Send</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="bdayQueueOverlay" style="z-index:2600;">
+  <div class="modal" style="max-width:980px; width:95vw;">
+    <div class="modal-head"><h2>Birthday mail queue</h2><button class="close-x" id="bdayQueueClose" aria-label="Close">&#10005;</button></div>
+    <div class="muted" id="bdayQueueSummary" style="margin-bottom:8px;font-size:13px;"></div>
+    <div style="max-height:62vh;overflow:auto;border:1px solid var(--border);border-radius:8px;"><table class="tbl" style="width:100%;"><thead><tr><th style="width:130px;">Birthday</th><th>Client</th><th>Email</th><th>Review attached</th><th>Status</th></tr></thead><tbody id="bdayQueueRows"></tbody></table></div>
+    <div class="modal-actions" style="margin-top:12px;"><button class="btn btn-primary" id="bdayQueueDone">Close</button></div>
   </div>
 </div>
 
@@ -4854,7 +4864,7 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 115;
+const APP_BUILD = 116;
 const APP_VERSION_LABEL = '7 Dec 2026';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
@@ -5436,6 +5446,36 @@ document.addEventListener('click', e=>{
   if(t.id==='bdaySaveBtn') bdaySave();
   else if(t.id==='bdayRunBtn'){ if(!bdayIsMain){ toast('Run this on the main laptop.'); return; } bdayRun(); }
   else if(t.id==='bdayDownloadBtn') bdayDownloadLog();
+});
+
+async function bdayShowQueue(){
+  const ov = document.getElementById('bdayQueueOverlay'), tb = document.getElementById('bdayQueueRows'), sm = document.getElementById('bdayQueueSummary');
+  tb.innerHTML = '<tr><td colspan="5" class="muted" style="padding:14px;">Loading…</td></tr>'; sm.textContent=''; ov.classList.add('active');
+  let have = {}, plan = '';
+  try{ const r = await (await fetch('/api/bday/queue',{cache:'no-store'})).json(); plan = r.plan||''; (r.items||[]).forEach(x=>{ have[x.key]=1; }); }catch(e){}
+  const up = bdayUpcoming(45), todayIso = isoLocal(new Date());
+  const DAY = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  let queued=0, other=0;
+  const rows = up.map(({iso,id,c:cl})=>{
+    const rev = bdayReviewFor(id, cl, iso), email = (cl.email||'').trim();
+    const key = iso+'_'+String(cl.clientId||id).replace(/[^A-Za-z0-9_\-]/g,'_');
+    let st, cls;
+    const done = bdayLogs[iso] && (bdayLogs[iso].entries||[]).find(e=>String(e.clientId)===String(cl.clientId||id));
+    if(done && done.result==='Sent'){ st='Sent'; cls='badge-good'; }
+    else if(!mailValidEmail(email)){ st = email ? 'Invalid email — will be skipped' : 'No email — will be skipped'; cls='badge-warn'; other++; }
+    else if(!rev){ st='No review yet — will be skipped'; cls='badge-warn'; other++; }
+    else if(have[key]){ st = iso===todayIso && plan ? `Queued — today at ${plan}` : 'Queued'; cls='badge-good'; queued++; }
+    else { st='Will be prepared when the app is opened'; cls='badge-warn'; other++; }
+    const d = new Date(iso+'T12:00:00');
+    return `<tr><td style="white-space:nowrap;">${esc(isoToDmy(iso))}<br><span class="muted" style="font-size:11px;">${DAY[d.getDay()]}${iso===todayIso?' · today':''}</span></td><td><strong>${esc(cl.name||'')}</strong><br><span class="muted" style="font-size:11px;">${esc(cl.clientId||id)}</span></td><td>${esc(email)}</td><td>${rev?esc(sessionLabel(reviewDoneIso(rev))+(rev._latest?' (latest review, done '+isoToDmy(reviewDoneIso(rev))+')':'')):''}</td><td><span class="badge ${cls}">${esc(st)}</span></td></tr>`;
+  });
+  tb.innerHTML = rows.join('') || '<tr><td colspan="5" class="muted" style="padding:14px;">No client has a birthday in the next 45 days.</td></tr>';
+  sm.textContent = `Birthdays in the next 45 days: ${up.length} · ${queued} queued` + (other?` · ${other} need attention`:'') + (plan?` · today's send time ${plan}`:'');
+}
+document.addEventListener('click', e=>{
+  const t = e.target; if(!t || !t.id) return;
+  if(t.id==='bdayQueueBtn') bdayShowQueue();
+  else if(t.id==='bdayQueueClose' || t.id==='bdayQueueDone' || t.id==='bdayQueueOverlay') document.getElementById('bdayQueueOverlay').classList.remove('active');
 });
 window.addEventListener('load', ()=>{ initBdayCard(); });
 
