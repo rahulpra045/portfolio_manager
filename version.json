@@ -1,6 +1,6 @@
 {
-  "build": 106,
-  "version": "3 Dec 2026 (6)",
-  "notes": "Email: preview in Firm Settings, search-and-select Send mail, Send mail on each review row and inside each review, Email/Mobile in Client Master",
-  "sha256": "c22a2d2f7d10c2e518cf06dece942d07935cb8786dece8745252c871cf74d284"
+  "build": 107,
+  "version": "7 Dec 2026",
+  "notes": "Email message supports bold, italic and bullet points; new default birthday review message",
+  "sha256": "7ec45de6d381c4a045dc4a15287c548420a770b5e09e140d7c522962ca14143e"
 }

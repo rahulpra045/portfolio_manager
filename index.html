@@ -110,6 +110,10 @@ td{padding:9px 10px; border-bottom:1px solid var(--border); vertical-align:top;}
 /* locked (read-only) look for Policy Rules fields */
 .policy-table input:disabled{background:transparent !important; border:1px dashed var(--border) !important; color:var(--muted) !important; opacity:.75; cursor:not-allowed; box-shadow:none;}
 /* PIN boxes look like password boxes but are not, so Chrome never asks to save them */
+.mail-editor{min-height:220px;max-height:380px;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:10px 12px;background:var(--panel);color:var(--text);font-size:14px;line-height:1.5;}
+.mail-editor:focus{outline:2px solid var(--accent);outline-offset:-1px;}
+.mail-editor p{margin:0 0 10px 0;}
+.mail-editor ul,.mail-editor ol{margin:0 0 10px 0;padding-left:26px;}
 .pin-mask{-webkit-text-security:disc; text-security:disc;}
 /* number boxes: no bright browser spinner arrows */
 input[type=number]{-moz-appearance:textfield; appearance:textfield;}
@@ -532,7 +536,9 @@ select.small-input{width:auto !important;}
             <div class="field"><label>Sender name shown to clients</label><input id="mail_from" type="text" autocomplete="off" placeholder="e.g. Prasad Financial Services"></div>
             <div class="field"><label>Keep a copy (BCC) at <span class="muted" style="text-transform:none;">— optional</span></label><input id="mail_bcc" type="text" autocomplete="off" placeholder="your own address"></div>
             <div class="field full"><label>Subject</label><input id="mail_subject" type="text" autocomplete="off"></div>
-            <div class="field full"><label>Message</label><textarea id="mail_body" rows="7" style="width:100%;"></textarea></div>
+            <div class="field full"><label>Message <span class="muted" style="text-transform:none;">— use the buttons for bold, italic and bullet points</span></label>
+              <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap;"><button type="button" class="btn btn-sm" data-fmt="bold" title="Bold"><b>B</b></button><button type="button" class="btn btn-sm" data-fmt="italic" title="Italic"><i>I</i></button><button type="button" class="btn btn-sm" data-fmt="insertUnorderedList" title="Bullet list">&bull; List</button><button type="button" class="btn btn-sm" data-fmt="removeFormat" title="Remove formatting from the selection">Clear format</button></div>
+              <div id="mail_body" class="mail-editor" contenteditable="true" spellcheck="true"></div></div>
             <div class="field full"><label>Sign-off <span class="muted" style="text-transform:none;">— e.g. Warm regards,</span></label><textarea id="mail_sig" rows="2" style="width:100%;"></textarea></div>
             <div class="field full"><label>Commission Disclosure Sheet link</label><input id="mail_comm" type="text" autocomplete="off"></div>
             <div class="field full"><label>Disclaimer text <span class="muted" style="text-transform:none;">— shown in small print at the bottom</span></label><textarea id="mail_disc" rows="5" style="width:100%;"></textarea></div>
@@ -4811,8 +4817,8 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 106;
-const APP_VERSION_LABEL = '3 Dec 2026 (6)';
+const APP_BUILD = 107;
+const APP_VERSION_LABEL = '7 Dec 2026';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
   return r.json();
@@ -5022,8 +5028,47 @@ function mailFirmText(){
   L.push('','DISCLAIMER', c.disclaimer||'');
   return L.join('\n');
 }
+
+const MAIL_BODY_DEFAULT_HTML = `<p>Dear <b>{name}</b>,</p><p><b>Wishing you a very Happy Birthday!</b></p><p>May the year ahead bring you good health, happiness, prosperity and continued success. We hope your special day is filled with joy and wonderful moments.</p><p>Greetings from <b>{firm}</b>.</p><p>We have completed your periodic portfolio review for <b>{session}</b>. The review has been prepared based on the latest portfolio information available to us and considers your investment profile, asset allocation, investment horizon and other relevant portfolio parameters.</p><p>The attached report provides an overview of:</p><ul><li>Your current portfolio allocation and target allocation</li><li>Key portfolio deviations and observations</li><li>Recommended actions, where applicable</li><li>Fund-level observations and recommendations</li><li>Other relevant portfolio review considerations</li></ul><p>We encourage you to go through the attached report at your convenience. Should you wish to discuss the review or any of the recommendations in greater detail, please feel free to contact us. We will be happy to assist you.</p><p><i>The recommendations provided in the attached report are indicative and intended for your consideration. They are not a mandatory benchmark, and all investment decisions remain at your discretion.</i></p><p>Thank you for your continued trust and association with <b>{firm}</b>.</p>`;
+function sanitizeMailHtml(html){   // keeps only bold / italic / underline / lists / line breaks; everything else is removed
+  const doc = new DOMParser().parseFromString('<body>'+String(html||'')+'</body>','text/html');
+  const ALLOW = {B:'b',STRONG:'b',I:'i',EM:'i',U:'u',UL:'ul',OL:'ol',LI:'li',P:'p'};
+  function walk(node){
+    let out='';
+    node.childNodes.forEach(n=>{
+      if(n.nodeType===3){ out += mailEsc(n.nodeValue).replace(/ /g,' '); }
+      else if(n.nodeType===1){
+        const t=n.tagName; if(t==='SCRIPT'||t==='STYLE') return;
+        const inner=walk(n);
+        if(t==='BR') out+='<br>';
+        else if(t==='DIV') out += /<(p|ul|ol)\b/.test(inner) ? inner : '<p>'+inner+'</p>';
+        else if(ALLOW[t]) out += (ALLOW[t]==='p' && /<(p|ul|ol)\b/.test(inner)) ? inner : '<'+ALLOW[t]+'>'+inner+'</'+ALLOW[t]+'>';
+        else out+=inner;
+      }
+    });
+    return out;
+  }
+  return walk(doc.body).replace(/<p>(<br>)?<\/p>/g,'').replace(/<(b|i|u)><\/\1>/g,'').trim();
+}
+function mailBodyToEditorHtml(body){
+  const b = String(body||'');
+  if(!b.trim() || /^Dear \{name\},\s*\n\s*\n\s*Please find attached your portfolio review for \{session\}/.test(b)) return MAIL_BODY_DEFAULT_HTML;
+  if(/<\/?(p|b|i|u|ul|ol|li|br|div|strong|em)\b/i.test(b)) return sanitizeMailHtml(b);
+  return b.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean).map(x=>'<p>'+mailEsc(x).replace(/\n/g,'<br>')+'</p>').join('');
+}
+function mailFillHtml(h, client, review){
+  return String(h||'').replace(/\{name\}/g, mailEsc(client.name||'')).replace(/\{session\}/g, mailEsc(sessionLabel(review ? reviewDoneIso(review) : isoLocal(new Date())))).replace(/\{firm\}/g, mailEsc((firmSettings&&firmSettings.name)||''));
+}
+function mailStyleHtml(h){
+  const f='font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222;';
+  return h.replace(/<p>/g,`<p style="margin:0 0 12px 0;${f}">`).replace(/<ul>/g,`<ul style="margin:0 0 12px 0;padding-left:28px;${f}">`).replace(/<ol>/g,`<ol style="margin:0 0 12px 0;padding-left:28px;${f}">`).replace(/<li>/g,`<li style="margin:0 0 4px 0;${f}">`);
+}
+function mailHtmlToText(h){
+  return String(h||'').replace(/<br\s*\/?>/g,'\n').replace(/<\/li>/g,'\n').replace(/<li[^>]*>/g,'- ').replace(/<\/(p|ul|ol)>/g,'\n\n').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&amp;/g,'&').replace(/\n{3,}/g,'\n\n').trim();
+}
+function mailBodyHtml(client, review){ return mailFillHtml(mailBodyToEditorHtml((mailCfg||{}).body), client, review); }
 function mailBodyText(client, review){
-  const c = mailCfg||{}; const body = mailFill(c.body, client, review); const sig = mailFill(c.signature, client, review).trim();
+  const c = mailCfg||{}; const body = mailHtmlToText(mailBodyHtml(client, review)); const sig = mailFill(c.signature, client, review).trim();
   return body + (sig ? '\n\n'+sig : '') + '\n\n' + mailFirmText();
 }
 function mailHtml(client, review){
@@ -5033,7 +5078,7 @@ function mailHtml(client, review){
   const sig = mailFill(c.signature, client, review).trim();
   const tel = mailTelHref(f.mobile), fl = mailFirmLine();
   const link = (u,t)=> u ? `<a href="${mailEsc(u)}" style="color:#1a73e8;font-weight:bold;text-decoration:none;">${t}</a>` : t;
-  return `<div style="${font}font-size:14px;color:#222;">${para(mailFill(c.body, client, review))}${sig?`<p style="margin:0 0 18px 0;${font}font-size:14px;line-height:1.5;color:#222;">${mailEsc(sig).replace(/\n/g,'<br>')}</p>`:''}
+  return `<div style="${font}font-size:14px;color:#222;">${mailStyleHtml(mailBodyHtml(client, review))}${sig?`<p style="margin:0 0 18px 0;${font}font-size:14px;line-height:1.5;color:#222;">${mailEsc(sig).replace(/\n/g,'<br>')}</p>`:''}
 <div style="${font}max-width:760px;">
 <div style="font-size:20px;font-weight:bold;color:#222;margin:0 0 4px 0;">${mailEsc(f.name||'')}</div>
 <div style="font-size:14px;font-weight:bold;color:#444;margin:0 0 8px 0;">AMFI Registered Mutual Fund Distributor</div>
@@ -5054,7 +5099,7 @@ async function initMailCard(){
   const c = await mailLoadCfg(); if(!c) return;
   document.getElementById('mail_user').value=c.user||''; document.getElementById('mail_from').value=c.fromName||'';
   document.getElementById('mail_bcc').value=c.bcc||''; document.getElementById('mail_subject').value=c.subject||'';
-  document.getElementById('mail_body').value=c.body||''; document.getElementById('mail_sig').value=c.signature||''; document.getElementById('mail_comm').value=c.commissionLink||''; document.getElementById('mail_disc').value=c.disclaimer||'';
+  document.getElementById('mail_body').innerHTML=mailBodyToEditorHtml(c.body); document.getElementById('mail_sig').value=c.signature||''; document.getElementById('mail_comm').value=c.commissionLink||''; document.getElementById('mail_disc').value=c.disclaimer||'';
   document.getElementById('mail_pass').value=''; document.getElementById('mail_passState').textContent = c.configured ? '(saved — leave blank to keep)' : '(not set)';
 }
 async function mailPost(path, obj){
@@ -5067,7 +5112,7 @@ async function mailSaveSettings(){
   const msg = document.getElementById('mailMsg'); msg.textContent='Saving…';
   const b = await mailPost('/api/mail/config',{ user:document.getElementById('mail_user').value.trim(), pass:document.getElementById('mail_pass').value,
     fromName:document.getElementById('mail_from').value.trim(), bcc:document.getElementById('mail_bcc').value.trim(),
-    subject:document.getElementById('mail_subject').value, body:document.getElementById('mail_body').value, signature:document.getElementById('mail_sig').value,
+    subject:document.getElementById('mail_subject').value, body:sanitizeMailHtml(document.getElementById('mail_body').innerHTML), signature:document.getElementById('mail_sig').value,
     commissionLink:document.getElementById('mail_comm').value.trim(), disclaimer:document.getElementById('mail_disc').value });
   if(b.error){ msg.textContent = b.error; return false; }
   mailCfg = b; document.getElementById('mail_pass').value=''; document.getElementById('mail_passState').textContent = b.configured ? '(saved — leave blank to keep)' : '(not set)';
@@ -5166,7 +5211,7 @@ async function mailSendAll(){
 async function openMailPreview(){
   const saved = await mailLoadCfg(); const keep = mailCfg;
   const f = id=>document.getElementById(id).value;
-  mailCfg = {...(saved||{}), user:f('mail_user').trim()||(saved&&saved.user)||'you@yourfirm.com', fromName:f('mail_from').trim(), bcc:f('mail_bcc').trim(), subject:f('mail_subject'), body:f('mail_body'), signature:f('mail_sig'), commissionLink:f('mail_comm').trim(), disclaimer:f('mail_disc')};
+  mailCfg = {...(saved||{}), user:f('mail_user').trim()||(saved&&saved.user)||'you@yourfirm.com', fromName:f('mail_from').trim(), bcc:f('mail_bcc').trim(), subject:f('mail_subject'), body:sanitizeMailHtml(document.getElementById('mail_body').innerHTML), signature:f('mail_sig'), commissionLink:f('mail_comm').trim(), disclaimer:f('mail_disc')};
   const sample = {name:'Sample Client'};
   const box = document.getElementById('mailPreviewBox');
   box.innerHTML = `<div style="font:12px Arial;color:#555;margin-bottom:8px;">From: ${mailEsc((mailCfg.fromName?mailCfg.fromName+' ':'')+'<'+mailCfg.user+'>')}${mailCfg.bcc?' &nbsp;·&nbsp; Copy (BCC): '+mailEsc(mailCfg.bcc):''}<br>Subject: <b>${mailEsc(mailFill(mailCfg.subject, sample, null))}</b> &nbsp;·&nbsp; [ the client's review PDF is attached ]</div><div style="border-top:1px solid #ddd;padding-top:10px;">${mailHtml(sample, null)}</div>`;
@@ -5196,6 +5241,15 @@ document.addEventListener('change', e=>{
   }
   else if(t.dataset && t.dataset.mailrow!==undefined){ mailRowsData[+t.dataset.mailrow].checked = t.checked; mailUpdateSummary(); }
 });
+document.addEventListener('mousedown', e=>{ const b=e.target.closest && e.target.closest('[data-fmt]'); if(b) e.preventDefault(); });
+document.addEventListener('click', e=>{ const b=e.target.closest && e.target.closest('[data-fmt]'); if(!b) return; const ed=document.getElementById('mail_body'); ed.focus(); try{ document.execCommand('defaultParagraphSeparator', false, 'p'); }catch(x){} document.execCommand(b.getAttribute('data-fmt'), false, null); });
+document.addEventListener('paste', e=>{
+  const ed=document.getElementById('mail_body'); if(!ed || !(e.target===ed || ed.contains(e.target))) return;
+  e.preventDefault(); const cd=e.clipboardData; const h=cd.getData('text/html'), t=cd.getData('text/plain');
+  const ins = h ? sanitizeMailHtml(h) : t.split(/\n{2,}/).map(x=>'<p>'+mailEsc(x).replace(/\n/g,'<br>')+'</p>').join('');
+  document.execCommand('insertHTML', false, ins);
+});
+document.addEventListener('focusin', e=>{ if(e.target && e.target.id==='mail_body'){ try{ document.execCommand('defaultParagraphSeparator', false, 'p'); }catch(x){} } });
 window.addEventListener('load', ()=>{ initMailCard(); });
 
 /* ---------------- Review Register ---------------- */
