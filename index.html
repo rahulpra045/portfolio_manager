@@ -592,11 +592,11 @@ select.small-input{width:auto !important;}
 
       <div id="bdayCard" style="display:none;">
         <h1 style="margin-top:28px; font-size:18px;">Birthday mail (automatic)</h1>
-        <div class="subtitle">Every day at the time you choose, the app finds clients whose birthday is today and emails each one their review PDF (the review prepared for this birthday), using the message above. Every day is written to the log below, including days with no birthdays. The review PDFs are prepared by this app (for birthdays in the next 45 days, refreshed whenever you open it). The mails are then sent by the app's background service on the main laptop.</div>
+        <div class="subtitle">Every day at a random time inside the window you choose (a different minute each day, e.g. 10:15 one day, 11:08 the next), the app finds clients whose birthday is today and emails each one their review PDF (the review prepared for this birthday), using the message above. Every day is written to the log below, including days with no birthdays. The review PDFs are prepared by this app (for birthdays in the next 45 days, refreshed whenever you open it). The mails are then sent by the app's background service on the main laptop.</div>
         <div class="card" style="max-width:760px;">
           <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
             <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="bday_on"> Send birthday mails automatically</label>
-            <label style="display:flex;gap:8px;align-items:center;">at <input type="time" id="bday_time" value="09:00" style="width:120px;"></label>
+            <label style="display:flex;gap:8px;align-items:center;">between <input type="time" id="bday_time" value="10:00" style="width:120px;"> and <input type="time" id="bday_to" value="12:00" style="width:120px;"></label>
             <button class="btn btn-primary" id="bdaySaveBtn">Save</button>
             <button class="btn" id="bdayRunBtn">Check today's birthdays now</button>
             <span class="muted" id="bdayMsg"></span>
@@ -2283,7 +2283,7 @@ function finishBoot(){
 
 function renderFirmSettingsView(){
   try{ renderImportHistory(); }catch(e){}
-  try{ const bc=bdayCfg(); const bo=document.getElementById('bday_on'); if(bo){ bo.checked=bc.on; document.getElementById('bday_time').value=bc.time; } renderBdayCard(); }catch(e){}
+  try{ const bc=bdayCfg(); const bo=document.getElementById('bday_on'); if(bo){ bo.checked=bc.on; document.getElementById('bday_time').value=bc.from; document.getElementById('bday_to').value=bc.to; } renderBdayCard(); }catch(e){}
   document.getElementById('fs_name').value = firmSettings.name || '';
   document.getElementById('fs_arn').value = firmSettings.arn || '';
   document.getElementById('fs_sif').value = firmSettings.sif || '';
@@ -4854,7 +4854,7 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 114;
+const APP_BUILD = 115;
 const APP_VERSION_LABEL = '7 Dec 2026';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
@@ -5294,7 +5294,7 @@ window.addEventListener('load', ()=>{ initMailCard(); });
 
 /* ---------------- automatic birthday mail ---------------- */
 let bdayLogs = {}, bdayLoaded = false, bdayRunning = false, bdayIsMain = false;
-function bdayCfg(){ const b = (firmSettings && firmSettings.bdayMail) || {}; return {on:b.on===true, time:b.time||'09:00', since:b.since||''}; }
+function bdayCfg(){ const b = (firmSettings && firmSettings.bdayMail) || {}; const t=b.from||b.time||'09:00'; return {on:b.on===true, time:t, from:t, to:b.to||t, since:b.since||''}; }
 function bdayPad(n){ return String(n).padStart(2,'0'); }
 function bdayNowHm(){ const d=new Date(); return bdayPad(d.getHours())+':'+bdayPad(d.getMinutes()); }
 function bdayDayDiff(aIso,bIso){ const a=new Date(aIso+'T00:00:00'), b=new Date(bIso+'T00:00:00'); return Math.round((b-a)/86400000); }
@@ -5333,7 +5333,7 @@ async function bdayQueueSync(){
   const cfg = await mailLoadCfg(); if(!cfg || !cfg.configured) return;
   bdayQueueBusy = true; const msg = document.getElementById('bdayQueueMsg');
   try{
-    const have = {}; try{ const r = await (await fetch('/api/bday/queue',{cache:'no-store'})).json(); (r.items||[]).forEach(x=>{ have[x.key]=x.sig; }); }catch(e){ return; }
+    const have = {}; let plan=''; try{ const r = await (await fetch('/api/bday/queue',{cache:'no-store'})).json(); plan = r.plan||''; (r.items||[]).forEach(x=>{ have[x.key]=x.sig; }); }catch(e){ return; }
     const tmpl = {s:cfg.subject,b:cfg.body,g:cfg.signature,c:cfg.commissionLink,d:cfg.disclaimer,f:cfg.fromName};
     const {bdayMail, logPinHash, ...firm} = firmSettings||{};
     let ready=0, noRev=0, noMail=0, wrote=0; const up = bdayUpcoming(45);
@@ -5353,7 +5353,7 @@ async function bdayQueueSync(){
       if(r.ok) wrote++;
       await new Promise(z=>setTimeout(z,30));
     }
-    if(msg) msg.textContent = `Prepared for the next 45 days: ${ready} birthday mail${ready===1?'':'s'} ready` + (noRev?`, ${noRev} without a review yet`:'') + (noMail?`, ${noMail} without a valid email`:'') + '.';
+    if(msg) msg.textContent = `Prepared for the next 45 days: ${ready} birthday mail${ready===1?'':'s'} ready` + (noRev?`, ${noRev} without a review yet`:'') + (noMail?`, ${noMail} without a valid email`:'') + '.' + (plan?` Today's mails are set to go out at ${plan}.`:'');
   }catch(e){ console.error('bday queue', e); }
   finally{ bdayQueueBusy=false; }
 }
@@ -5373,7 +5373,7 @@ function renderBdayCard(){
     if(!es.length){ rows.push(`<tr><td style="white-space:nowrap;">${esc(bdayFmtDate(iso))}</td><td colspan="4" class="muted">${esc(d.summary||'No client has a birthday today.')}</td></tr>`); return; }
     es.forEach((e,i)=>{
       const cls = e.result==='Sent'?'badge-good':(e.result==='Failed'?'badge-bad':'badge-warn');
-      rows.push(`<tr><td style="white-space:nowrap;">${i===0?esc(bdayFmtDate(iso)):''}</td><td><strong>${esc(e.name)}</strong><br><span class="muted" style="font-size:11px;">${esc(e.clientId)}</span></td><td>${esc(e.email||'')}</td><td>${esc(e.review||'')}</td><td><span class="badge ${cls}">${esc(e.result)}</span> <span class="muted" style="font-size:12px;">${esc(e.message||'')}</span></td></tr>`);
+      rows.push(`<tr><td style="white-space:nowrap;">${i===0?esc(bdayFmtDate(iso))+(d.ts?'<br><span class="muted" style="font-size:11px;">'+esc(bdayPad(new Date(d.ts).getHours())+':'+bdayPad(new Date(d.ts).getMinutes()))+'</span>':''):''}</td><td><strong>${esc(e.name)}</strong><br><span class="muted" style="font-size:11px;">${esc(e.clientId)}</span></td><td>${esc(e.email||'')}</td><td>${esc(e.review||'')}</td><td><span class="badge ${cls}">${esc(e.result)}</span> <span class="muted" style="font-size:12px;">${esc(e.message||'')}</span></td></tr>`);
     });
   });
   tb.innerHTML = rows.join('') || '<tr><td colspan="5" class="muted" style="padding:14px;">Nothing logged yet.</td></tr>';
@@ -5397,28 +5397,29 @@ async function bdayDownloadLog(){
   await saveFile('Birthday_Mail_Log_'+isoLocal(new Date())+'.xlsx', new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
 }
 async function bdaySave(){
-  const on = document.getElementById('bday_on').checked, time = document.getElementById('bday_time').value || '09:00';
+  const on = document.getElementById('bday_on').checked, time = document.getElementById('bday_time').value || '10:00', to = document.getElementById('bday_to').value || time;
+  if(to < time){ document.getElementById('bdayMsg').textContent = 'The end of the window must be after the start.'; return; }
   const prev = bdayCfg(); const today = isoLocal(new Date());
   let since = prev.since;
   if(on && !prev.on){
     since = today;
     if(bdayNowHm() >= time && !bdayLogs[today]){
-      if(!(await askConfirm(`It is already past ${time} today. Send today's birthday mails now? (Choose Cancel to start from tomorrow.)`, 'Send now'))){
+      if(!(await askConfirm(`The window starts at ${time} and it is already ${bdayNowHm()}. Send today's birthday mails now? (Choose Cancel to start from tomorrow.)`, 'Send now'))){
         await bdaySaveDay(today, {date:today, ts:Date.now(), kind:'skipped', summary:'Automatic birthday mail was switched on after the send time — today was not processed.', entries:[]});
       }
     }
   }
-  firmSettings = {...firmSettings, bdayMail:{on, time, since}};
+  firmSettings = {...firmSettings, bdayMail:{on, time, from:time, to, since}};
   await saveFirmSettingsToDb();
-  logEvent('Modified','Firm Settings','Birthday mail', on ? `Automatic birthday mail ON at ${time}` : 'Automatic birthday mail OFF');
-  document.getElementById('bdayMsg').textContent = on ? `On — runs daily at ${time} while the app is open.` : 'Off.';
+  logEvent('Modified','Firm Settings','Birthday mail', on ? `Automatic birthday mail ON between ${time} and ${to}` : 'Automatic birthday mail OFF');
+  document.getElementById('bdayMsg').textContent = on ? (time===to ? `On — mails go out daily at ${time}.` : `On — mails go out at a random time between ${time} and ${to} each day.`) : 'Off.';
   bdayQueueSync();
 }
 async function initBdayCard(){
   if(!window.PRM_DESKTOP) return;
   document.getElementById('bdayCard').style.display='';
   try{ const st = await (await fetch('/api/status',{cache:'no-store'})).json(); bdayIsMain = (st.mode||'main')==='main'; }catch(e){ bdayIsMain = true; }
-  const cfg = bdayCfg(); document.getElementById('bday_on').checked = cfg.on; document.getElementById('bday_time').value = cfg.time;
+  const cfg = bdayCfg(); document.getElementById('bday_on').checked = cfg.on; document.getElementById('bday_time').value = cfg.from; document.getElementById('bday_to').value = cfg.to;
   if(!bdayIsMain){ document.getElementById('bdayMsg').textContent = 'Birthday mails are sent by the main laptop; you can view the log here.'; document.getElementById('bdayBgRow').style.display='none'; }
   else { try{ const r = await (await fetch('/api/bday/background',{cache:'no-store'})).json(); const bg=document.getElementById('bday_bg'); bg.checked = !!r.on; if(!r.supported){ bg.disabled=true; document.getElementById('bdayBgNote').textContent='(Windows only)'; } }catch(e){} }
   renderBdayCard();

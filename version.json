@@ -1,6 +1,6 @@
 {
-  "build": 114,
+  "build": 115,
   "version": "7 Dec 2026",
-  "notes": "Email and Birthday mail moved to their own Email screen",
-  "sha256": "be9290ca51084a1d4ef07c31d98d10e5b2569d59c749cb87fcd5dc655a757ccc"
+  "notes": "Birthday mail goes out at a random time inside a chosen window each day",
+  "sha256": "839dc37eca0057417aaeb915736d0f71319d120d722253d53ef48991cba4fe2d"
 }
