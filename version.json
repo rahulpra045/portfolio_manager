@@ -1,6 +1,6 @@
 {
-  "build": 112,
+  "build": 113,
   "version": "7 Dec 2026",
-  "notes": "Birthday mail sent by background service even when app window is closed; start with Windows option",
-  "sha256": "27622809cbfe93070741c93161a607ab1e7630dd1f6fe8f07e2bf5631dcc1924"
+  "notes": "Birthday mail falls back to the latest review when none is near the birthday",
+  "sha256": "e58d495d773d3f73b0ebfaa4ac313d99e270dcd75eea2a4409105d746aa19ad2"
 }

@@ -4848,7 +4848,7 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 112;
+const APP_BUILD = 113;
 const APP_VERSION_LABEL = '7 Dec 2026';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
@@ -5298,7 +5298,9 @@ function bdayReviewFor(id, c, iso){
   const list = reviewsForClient(id);
   let r = list.find(x=>reviewDateIso(x,c)===iso);
   if(!r) r = list.find(x=>{ const d = bdayDayDiff(reviewDoneIso(x), iso); return d>=0 && d<=62; });
-  return r || null;
+  if(r) return r;
+  if(list.length) return {...list[0], _latest:true};   // no review near the birthday: fall back to the client's most recent review (flagged in the log)
+  return null;
 }
 async function bdaySaveDay(iso, doc){
   bdayLogs[iso] = doc; try{ renderBdayCard(); }catch(e){}
@@ -5331,16 +5333,16 @@ async function bdayQueueSync(){
     for(const {iso,id,c:cl} of up){
       if(!mailValidEmail(cl.email)){ noMail++; continue; }
       const rev = bdayReviewFor(id, cl, iso); if(!rev){ noRev++; continue; }
-      const {mailSentAt, mailSentTo, ...revClean} = rev;
+      const {mailSentAt, mailSentTo, _latest, ...revClean} = rev;
       const sig = bdayHash(JSON.stringify([revClean, {n:cl.name,e:cl.email,d:cl.dob}, tmpl, firm]));
       const key = iso+'_'+String(cl.clientId||id).replace(/[^A-Za-z0-9_\-]/g,'_');
       ready++;
       if(have[key]===sig) continue;
-      const review = {id:rev.id, ...rev};
+      const review = {id:rev.id, ...revClean};
       const doc = new jspdf.jsPDF({unit:'pt', format:'letter'}); addClientReviewToPdf(doc, cl, review, true);
       const pdf = doc.output('datauristring').split(',')[1];
       mailCfg = cfg;
-      const r = await mailPost('/api/bday/queue',{key, sig, birthday:iso, clientId:String(cl.clientId||id), reviewId:rev.id, name:cl.name||'', review:sessionLabel(reviewDoneIso(rev)), subject:mailFill(cfg.subject, cl, review), text:mailBodyText(cl, review), html:mailHtml(cl, review), filename:reviewPdfBaseName(cl, review)+'.pdf', pdf});
+      const r = await mailPost('/api/bday/queue',{key, sig, birthday:iso, clientId:String(cl.clientId||id), reviewId:rev.id, name:cl.name||'', review:sessionLabel(reviewDoneIso(rev))+(rev._latest?` (latest review, done ${isoToDmy(reviewDoneIso(rev))})`:''), subject:mailFill(cfg.subject, cl, review), text:mailBodyText(cl, review), html:mailHtml(cl, review), filename:reviewPdfBaseName(cl, review)+'.pdf', pdf});
       if(r.ok) wrote++;
       await new Promise(z=>setTimeout(z,30));
     }
