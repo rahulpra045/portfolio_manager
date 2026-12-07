@@ -4817,7 +4817,7 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 107;
+const APP_BUILD = 108;
 const APP_VERSION_LABEL = '7 Dec 2026';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
@@ -5175,7 +5175,7 @@ async function openMailModal(){
 function renderMailRows(){
   const q = (document.getElementById('mailSearch').value||'').trim().toLowerCase();
   const html = [];
-  mailRowsData.forEach((r,i)=>{
+  mailRowsData.map((r,i)=>({r,i})).sort((a,b)=>(b.r.checked?1:0)-(a.r.checked?1:0)||a.i-b.i).forEach(({r,i})=>{
     const cl = r.client;
     if(q && !((cl.name||'').toLowerCase().includes(q) || (cl.pan||'').toLowerCase().includes(q) || String(cl.clientId||'').toLowerCase().includes(q))) return;
     const st = r.status || (!r.ok ? (r.email?'Invalid email':'No email') : r.sent ? 'Already sent '+isoToDmy(isoLocal(new Date(r.sent))) : '');
@@ -5239,7 +5239,7 @@ document.addEventListener('change', e=>{
     mailRowsData.forEach(r=>{ const cl=r.client; if(!r.ok) return; if(q && !((cl.name||'').toLowerCase().includes(q) || (cl.pan||'').toLowerCase().includes(q) || String(cl.clientId||'').toLowerCase().includes(q))) return; r.checked = t.checked; });
     renderMailRows();
   }
-  else if(t.dataset && t.dataset.mailrow!==undefined){ mailRowsData[+t.dataset.mailrow].checked = t.checked; mailUpdateSummary(); }
+  else if(t.dataset && t.dataset.mailrow!==undefined){ mailRowsData[+t.dataset.mailrow].checked = t.checked; renderMailRows(); }
 });
 document.addEventListener('mousedown', e=>{ const b=e.target.closest && e.target.closest('[data-fmt]'); if(b) e.preventDefault(); });
 document.addEventListener('click', e=>{ const b=e.target.closest && e.target.closest('[data-fmt]'); if(!b) return; const ed=document.getElementById('mail_body'); ed.focus(); try{ document.execCommand('defaultParagraphSeparator', false, 'p'); }catch(x){} document.execCommand(b.getAttribute('data-fmt'), false, null); });

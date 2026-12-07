@@ -1,6 +1,6 @@
 {
-  "build": 107,
+  "build": 108,
   "version": "7 Dec 2026",
-  "notes": "Email message supports bold, italic and bullet points; new default birthday review message",
-  "sha256": "7ec45de6d381c4a045dc4a15287c548420a770b5e09e140d7c522962ca14143e"
+  "notes": "Send mail list: selected clients move to the top",
+  "sha256": "7d5df27125bfcd687378e334007d9b244508e094e65a647da200d0c902f48d0b"
 }
