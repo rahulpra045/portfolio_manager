@@ -1,6 +1,6 @@
 {
-  "build": 105,
-  "version": "3 Dec 2026 (5)",
-  "notes": "Emails use the firm block (name, ARN/SIF, mobile, investor info, disclaimer)",
-  "sha256": "e1c135aae19bb0742472407ee921a6cd28e7387eb0f5510051d6bf1a683a8857"
+  "build": 106,
+  "version": "3 Dec 2026 (6)",
+  "notes": "Email: preview in Firm Settings, search-and-select Send mail, Send mail on each review row and inside each review, Email/Mobile in Client Master",
+  "sha256": "c22a2d2f7d10c2e518cf06dece942d07935cb8786dece8745252c871cf74d284"
 }

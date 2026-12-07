@@ -538,7 +538,7 @@ select.small-input{width:auto !important;}
             <div class="field full"><label>Disclaimer text <span class="muted" style="text-transform:none;">— shown in small print at the bottom</span></label><textarea id="mail_disc" rows="5" style="width:100%;"></textarea></div>
           </div>
           <div class="muted" style="font-size:12px;margin:8px 0;">Below the sign-off, every email automatically carries your firm block: firm name, "AMFI Registered Mutual Fund Distributor", ARN / SIF and mobile (all from Firm Settings), then the Important Investor Information and the disclaimer. You can use <code>{name}</code> (client name), <code>{session}</code> (e.g. 2026-27) and <code>{firm}</code> (firm name) in the subject and message.</div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;"><button class="btn btn-primary" id="mailSaveBtn">Save email settings</button><button class="btn" id="mailTestBtn">Send test to myself</button><span class="muted" id="mailMsg"></span></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;"><button class="btn btn-primary" id="mailSaveBtn">Save email settings</button><button class="btn" id="mailPreviewBtn">Preview email</button><button class="btn" id="mailTestBtn">Send test to myself</button><span class="muted" id="mailMsg"></span></div>
         </div>
       </div>
 
@@ -726,7 +726,7 @@ select.small-input{width:auto !important;}
         <h2>Emailing reviews to clients (desktop app)</h2>
         <ul>
           <li><strong>One-time setup:</strong> Firm Settings → <em>Email to clients (Gmail)</em>. Enter the sender Gmail address and a Google <em>app password</em>, the sender name, and the subject / message / sign-off. Every email also carries your firm block (name, ARN / SIF, mobile, investor information and disclaimer) automatically. Use <code>{name}</code>, <code>{session}</code> and <code>{firm}</code> in the text. Press <strong>Send test to myself</strong> first.</li>
-          <li><strong>Sending:</strong> on Portfolio Reviews, tick the clients (or leave nothing ticked to use the current filters) and click <strong>Send mail</strong>. Check the preview, untick anyone you don't want, then Send. Each client gets their own review PDF.</li>
+          <li><strong>Sending:</strong> use <strong>Preview email</strong> in the same card to see exactly what clients receive. To send, either click <strong>&#9993; Send mail</strong> on any review row (or inside an open review) to email just that client, or click <strong>Send mail</strong> at the top: search by name / PAN / client ID, tick the clients and press Send. Ticked rows on Portfolio Reviews come pre-selected. Each client gets their own review PDF. Clients need an email address, which you can add in Client Master.</li>
           <li>Clients with no valid email are skipped. Anyone already emailed is left unticked so nobody gets the same review twice by accident. Every send is recorded in the Logs.</li>
           <li>Mail is always sent from the main laptop's Gmail account, so other laptops can send too without storing the password. The hosted web version cannot send mail.</li>
         </ul>
@@ -813,6 +813,8 @@ select.small-input{width:auto !important;}
       <div class="field"><label>Client ID</label><input id="m_id" type="text" placeholder="auto-generated"></div>
       <div class="field"><label>PAN</label><input id="m_pan" type="text" maxlength="10" style="text-transform:uppercase"></div>
       <div class="field"><label>Date of Birth *</label><input id="m_dob" type="date"></div>
+      <div class="field"><label>Email</label><input id="m_email" type="text" autocomplete="off" placeholder="used for sending review PDFs"></div>
+      <div class="field"><label>Mobile</label><input id="m_mobile" type="text" autocomplete="off"></div>
       <div class="field full"><label>Address</label><input id="m_address" type="text" placeholder="Include city"></div>
     </div>
     <div class="modal-actions split">
@@ -998,10 +1000,17 @@ select.small-input{width:auto !important;}
 <div class="overlay" id="mailOverlay" style="z-index:2500;">
   <div class="modal" style="max-width:900px; width:94vw;">
     <div class="modal-head"><h2>Send review PDFs by email</h2><button class="close-x" id="mailClose" aria-label="Close">&#10005;</button></div>
-    <div id="mailSummary" class="muted" style="margin-bottom:8px;font-size:13px;"></div>
-    <div id="mailPreviewBox" style="background:#fff;color:#222;border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:10px;max-height:30vh;overflow:auto;"></div>
-    <div style="max-height:44vh;overflow:auto;border:1px solid var(--border);border-radius:8px;"><table class="tbl" style="width:100%;"><thead><tr><th style="width:34px;"><input type="checkbox" id="mailAll"></th><th>Client</th><th>Email</th><th>PDF</th><th>Status</th></tr></thead><tbody id="mailRows"></tbody></table></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><input type="text" id="mailSearch" placeholder="Search by name, PAN or client ID…" autocomplete="off" style="flex:1;min-width:220px;"><span id="mailSummary" class="muted" style="font-size:12.5px;"></span></div>
+    <div style="max-height:52vh;overflow:auto;border:1px solid var(--border);border-radius:8px;"><table class="tbl" style="width:100%;"><thead><tr><th style="width:34px;"><input type="checkbox" id="mailAll" title="Select all shown"></th><th>Client</th><th>Email</th><th>PDF</th><th>Status</th></tr></thead><tbody id="mailRows"></tbody></table></div>
     <div class="modal-actions" style="margin-top:12px;"><button class="btn" id="mailCancel">Close</button><button class="btn btn-primary" id="mailSendGo">Send</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="mailPreviewOverlay" style="z-index:2600;">
+  <div class="modal" style="max-width:860px; width:94vw;">
+    <div class="modal-head"><h2>Email preview</h2><button class="close-x" id="mailPreviewClose" aria-label="Close">&#10005;</button></div>
+    <div id="mailPreviewBox" style="background:#fff;color:#222;border:1px solid var(--border);border-radius:8px;padding:12px 16px;max-height:68vh;overflow:auto;"></div>
+    <div class="modal-actions" style="margin-top:12px;"><button class="btn btn-primary" id="mailPreviewDone">Close</button></div>
   </div>
 </div>
 
@@ -2545,7 +2554,7 @@ function renderClientsView(){
       <td>${badgeForPriority(s.priority)}</td>
       <td>${fmtDate(reviewDoneIso(rev))}</td>
       <td>${fmtDate(nextDueIso(rev))}</td>
-      <td><span class="link-btn" style="pointer-events:none;">History →</span></td>
+      <td style="white-space:nowrap;">${window.PRM_DESKTOP ? `<button class="btn btn-sm" data-nosel="1" data-sendmail="${rev.id}" title="Email this review PDF to the client">&#9993; Send mail</button> ` : ''}<span class="link-btn" style="pointer-events:none;">History →</span></td>
     </tr>
   `).join('');
   tbody.querySelectorAll('tr[data-open]').forEach(row=>{
@@ -2558,7 +2567,7 @@ function renderClientsView(){
   syncSelectionUI('reviews');
 }
 
-function getFilteredReviewEntries(){
+function getFilteredReviewEntries(ignoreSel){
   const search = (document.getElementById('clientSearch').value||'').toLowerCase();
   const prF = document.getElementById('priorityFilter').value;
   const acF = document.getElementById('actionFilter').value;
@@ -2571,7 +2580,7 @@ function getFilteredReviewEntries(){
     if(search && !( (c.name||'').toLowerCase().includes(search) || (c.clientId||'').toLowerCase().includes(search) || (c.pan||'').toLowerCase().includes(search) )) return;
     if(prF && s.priority!==prF) return;
     if(acF && s.action!==acF) return;
-    if(selReviews.size && !selReviews.has(rev.id)) return;   // ticked rows only
+    if(!ignoreSel && selReviews.size && !selReviews.has(rev.id)) return;   // ticked rows only
     entries.push({client:c, review:rev});
   });
   return entries;
@@ -2733,6 +2742,8 @@ function openMasterModal(id){
   document.getElementById('m_pan').value = c ? (c.pan||'') : '';
   document.getElementById('m_dob').value = c ? (c.dob||'') : '';
   document.getElementById('m_address').value = c ? (c.address||'') : '';
+  document.getElementById('m_email').value = c ? (c.email||'') : '';
+  document.getElementById('m_mobile').value = c ? (c.mobile||'') : '';
   document.getElementById('masterModalDelete').style.display = id ? 'inline-flex' : 'none';
   document.getElementById('masterModalOverlay').classList.add('active');
 }
@@ -2772,7 +2783,7 @@ async function saveMasterFromModal(){
     dob,
     createdAt: (editingMasterId && clientsById[editingMasterId] && clientsById[editingMasterId].createdAt) || Date.now()
   };
-  if(editingMasterId && clientsById[editingMasterId]){ const o = clientsById[editingMasterId]; if(o.email) data.email = o.email; if(o.mobile) data.mobile = o.mobile; }
+  data.email = document.getElementById('m_email').value.trim(); data.mobile = document.getElementById('m_mobile').value.trim();
   await saveClient(id, data);
   clientsById[id] = data;
   document.getElementById('masterModalOverlay').classList.remove('active');
@@ -2852,6 +2863,7 @@ function renderReviewDetailHtml(c, rev){
       <button class="btn btn-danger" data-delrev="${rev.id}">Delete This Review</button>
       <div class="right-group">
         <button class="btn" data-pdfrev="${rev.id}">📄 Generate PDF</button>
+        ${window.PRM_DESKTOP ? `<button class="btn" data-mailrev="${rev.id}">&#9993; Send mail</button>` : ''}
         ${rev.imported ? '' : (rev.manual ? `<button class="btn" data-pickfunds="${rev.id}">Select Funds</button>` : `<button class="btn" data-reroll="${rev.id}">🎲 Re-generate Suggestions</button>`)}
         <button class="btn btn-primary" data-closehistory="1">Close</button>
       </div>
@@ -4799,8 +4811,8 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 105;
-const APP_VERSION_LABEL = '3 Dec 2026 (5)';
+const APP_BUILD = 106;
+const APP_VERSION_LABEL = '3 Dec 2026 (6)';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
   return r.json();
@@ -5070,69 +5082,118 @@ async function mailSendTest(){
   const r = await mailPost('/api/mail/send',{to:mailCfg.user, subject:'[TEST] '+mailFill(mailCfg.subject, sample, null).replace(/\s+$/,''), text:'This is a test from Portfolio Review Manager.\n\n----\n'+mailBodyText(sample, null), html:'<p style="font-family:Arial;font-size:13px;color:#777;">This is a test from Portfolio Review Manager.</p>'+mailHtml(sample, null)});
   msg.textContent = r.ok ? 'Test sent to '+mailCfg.user+' — check your inbox.' : ('Failed: '+(r.error||'unknown error'));
 }
+async function mailDeliver(client, review){   // review = {id, ...data}; returns {ok, sentAt, review} or {ok:false, error}
+  let res;
+  try{
+    const doc = new jspdf.jsPDF({unit:'pt', format:'letter'}); addClientReviewToPdf(doc, client, review, true);
+    const b64 = doc.output('datauristring').split(',')[1];
+    res = await mailPost('/api/mail/send',{to:(client.email||'').trim(), subject:mailFill(mailCfg.subject, client, review), text:mailBodyText(client, review), html:mailHtml(client, review), filename:reviewPdfBaseName(client,review)+'.pdf', pdf:b64});
+  }catch(e){ res = {ok:false, error:(e&&e.message)||'error'}; }
+  if(res.ok){
+    const sentAt = Date.now(); const {id:rid, ...clean} = review; const upd = {...clean, mailSentAt:sentAt, mailSentTo:(client.email||'').trim()};
+    logMute++; try{ await saveReview(rid, upd); }finally{ logMute--; }
+    logEvent('Emailed','Portfolio Reviews', reviewLabel(upd), `Review PDF emailed to ${upd.mailSentTo}`, `Review PDF emailed to ${client.name}`);
+    return {ok:true, sentAt, review:{id:rid, ...upd}};
+  }
+  logEvent('Email failed','Portfolio Reviews', reviewLabel(review), `${client.email||''}: ${res.error||'error'}`);
+  return {ok:false, error:res.error||'error'};
+}
+async function mailSendOneFor(revId){
+  const raw = reviewsById[revId]; if(!raw){ toast('Review not found.'); return; }
+  const client = clientsById[raw.clientId]; if(!client){ toast('Client not found.'); return; }
+  const c = await mailLoadCfg();
+  if(!c || !c.configured){ toast('Set up Email first: Firm Settings → Email to clients.'); return; }
+  const email = (client.email||'').trim();
+  if(!mailValidEmail(email)){ toast(`${client.name} has no valid email. Add it in Client Master (Email field), then try again.`); return; }
+  const review = {id:revId, ...raw};
+  const again = raw.mailSentAt ? `\n\nNote: this review was already emailed on ${isoToDmy(isoLocal(new Date(raw.mailSentAt)))}.` : '';
+  if(!(await askConfirm(`Email ${client.name}'s review (${sessionLabel(reviewDoneIso(review))}) as a PDF to ${email} now?${again}`, 'Send email'))) return;
+  showBanner(`Sending email to ${client.name}…`, {spinner:true});
+  const r = await mailDeliver(client, review);
+  hideBanner();
+  toast(r.ok ? `Email sent to ${email}.` : `Email failed: ${r.error}`);
+  try{ renderClientsView(); }catch(e){}
+}
 async function openMailModal(){
   const c = await mailLoadCfg();
   if(!c || !c.configured){ toast('Set up Email first: Firm Settings → Email to clients.'); return; }
-  const entries = getFilteredReviewEntries();
+  const entries = getFilteredReviewEntries(true);
   if(!entries.length){ toast('No reviews to send with the current filters.'); return; }
   mailRowsData = entries.map(e=>{
-    const email = (e.client.email||'').trim();
-    return {client:e.client, review:e.review, email, ok:mailValidEmail(email), sent:e.review.mailSentAt||0, status:'', checked: mailValidEmail(email) && !e.review.mailSentAt};
+    const email = (e.client.email||'').trim(), ok = mailValidEmail(email);
+    return {client:e.client, review:e.review, email, ok, sent:e.review.mailSentAt||0, status:'', checked: ok && !e.review.mailSentAt && selReviews.has(e.review.id)};
   });
+  document.getElementById('mailSearch').value='';
   renderMailRows();
   document.getElementById('mailOverlay').classList.add('active');
 }
 function renderMailRows(){
-  const c = mailCfg||{}, first = mailRowsData[0];
-  document.getElementById('mailPreviewBox').innerHTML = `<div style="font:12px Arial;color:#555;margin-bottom:8px;">From: ${mailEsc((c.fromName?c.fromName+' ':'')+'<'+c.user+'>')}${c.bcc?' &nbsp;·&nbsp; Copy (BCC): '+mailEsc(c.bcc):''}<br>Subject: <b>${mailEsc(mailFill(c.subject, first.client, first.review))}</b> &nbsp;·&nbsp; [ review PDF attached ] &nbsp;·&nbsp; preview shows the first client</div><div style="border-top:1px solid #ddd;padding-top:10px;">${mailHtml(first.client, first.review)}</div>`;
-  document.getElementById('mailRows').innerHTML = mailRowsData.map((r,i)=>{
+  const q = (document.getElementById('mailSearch').value||'').trim().toLowerCase();
+  const html = [];
+  mailRowsData.forEach((r,i)=>{
+    const cl = r.client;
+    if(q && !((cl.name||'').toLowerCase().includes(q) || (cl.pan||'').toLowerCase().includes(q) || String(cl.clientId||'').toLowerCase().includes(q))) return;
     const st = r.status || (!r.ok ? (r.email?'Invalid email':'No email') : r.sent ? 'Already sent '+isoToDmy(isoLocal(new Date(r.sent))) : '');
-    return `<tr><td><input type="checkbox" data-mailrow="${i}" ${r.checked?'checked':''} ${(!r.ok||mailBusy)?'disabled':''}></td><td>${esc(r.client.name||'')}</td><td>${esc(r.email)}</td><td class="muted" style="font-size:12px;">${esc(reviewPdfBaseName(r.client,r.review))}.pdf</td><td id="mailSt${i}" style="font-size:12.5px;">${esc(st)}</td></tr>`;
-  }).join('');
+    html.push(`<tr><td><input type="checkbox" data-mailrow="${i}" ${r.checked?'checked':''} ${(!r.ok||mailBusy)?'disabled':''}></td><td><strong>${esc(cl.name||'')}</strong><br><span class="muted" style="font-size:11px;">${esc(cl.clientId||'')}${cl.pan?' · '+esc(cl.pan):''}</span></td><td>${esc(r.email)}</td><td class="muted" style="font-size:12px;">${esc(reviewPdfBaseName(cl,r.review))}.pdf</td><td id="mailSt${i}" style="font-size:12.5px;">${esc(st)}</td></tr>`);
+  });
+  document.getElementById('mailRows').innerHTML = html.join('') || '<tr><td colspan="5" class="muted" style="padding:14px;">No client matches your search.</td></tr>';
   mailUpdateSummary();
 }
 function mailUpdateSummary(){
-  const n = mailRowsData.filter(r=>r.checked).length, noMail = mailRowsData.filter(r=>!r.ok).length, already = mailRowsData.filter(r=>r.ok && r.sent).length;
-  document.getElementById('mailSummary').textContent = `${mailRowsData.length} review(s) listed · ${n} selected to send` + (noMail?` · ${noMail} without a valid email (skipped)`:'') + (already?` · ${already} already emailed earlier (unticked — tick again to resend)`:'');
+  const n = mailRowsData.filter(r=>r.checked).length, noMail = mailRowsData.filter(r=>!r.ok).length;
+  document.getElementById('mailSummary').textContent = `${mailRowsData.length} listed · ${n} selected` + (noMail?` · ${noMail} without a valid email`:'');
   const go = document.getElementById('mailSendGo'); go.disabled = mailBusy || n===0; go.textContent = mailBusy ? 'Sending…' : `Send ${n} email${n===1?'':'s'}`;
 }
 async function mailSendAll(){
   const todo = mailRowsData.map((r,i)=>({r,i})).filter(x=>x.r.checked && x.r.ok);
   if(!todo.length || mailBusy) return;
-  if(!(await askConfirm(`Send ${todo.length} email${todo.length===1?'':'s'} to clients now? Emails cannot be recalled once sent.`, 'Send emails'))) return;
+  const names = todo.slice(0,3).map(x=>x.r.client.name).join(', ') + (todo.length>3 ? ` and ${todo.length-3} more` : '');
+  if(!(await askConfirm(`Send ${todo.length} email${todo.length===1?'':'s'} to clients now (${names})? Emails cannot be recalled once sent.`, 'Send emails'))) return;
   mailBusy = true; mailUpdateSummary();
-  let sent=0, failed=0; const failedNames=[];
+  let sent=0, failed=0;
   for(const {r,i} of todo){
     const st = document.getElementById('mailSt'+i); if(st) st.textContent='Sending…';
-    let res;
-    try{
-      const doc = new jspdf.jsPDF({unit:'pt', format:'letter'}); addClientReviewToPdf(doc, r.client, r.review, true);
-      const b64 = doc.output('datauristring').split(',')[1];
-      res = await mailPost('/api/mail/send',{to:r.email, subject:mailFill(mailCfg.subject, r.client, r.review), text:mailBodyText(r.client, r.review), html:mailHtml(r.client, r.review), filename:reviewPdfBaseName(r.client,r.review)+'.pdf', pdf:b64});
-    }catch(e){ res = {ok:false, error:(e&&e.message)||'error'}; }
-    if(res.ok){
-      sent++; r.sent = Date.now(); r.checked = false; r.status = 'Sent ✓';
-      const {id:_rid, ...cleanRev} = r.review; const upd = {...cleanRev, mailSentAt:r.sent, mailSentTo:r.email}; logMute++; try{ await saveReview(_rid, upd); }finally{ logMute--; } r.review = {id:_rid, ...upd};
-      logEvent('Emailed','Portfolio Reviews', reviewLabel(upd), `Review PDF emailed to ${r.email}`, `Review PDF emailed to ${r.client.name}`);
-    }else{ failed++; failedNames.push(r.client.name); r.status = 'Failed: '+(res.error||'error'); logEvent('Email failed','Portfolio Reviews', reviewLabel(r.review), `${r.email}: ${res.error||'error'}`); }
-    if(st) st.textContent = r.status;
+    const res = await mailDeliver(r.client, r.review);
+    if(res.ok){ sent++; r.sent = res.sentAt; r.checked = false; r.review = res.review; r.status = 'Sent ✓'; }
+    else { failed++; r.status = 'Failed: '+res.error; }
+    const st2 = document.getElementById('mailSt'+i); if(st2) st2.textContent = r.status;
     await new Promise(z=>setTimeout(z, 400));
   }
   mailBusy = false; renderMailRows();
   document.getElementById('mailSummary').textContent = `Done: ${sent} sent` + (failed?`, ${failed} failed (see the Status column — fix and send again)`:'.');
   try{ renderClientsView(); }catch(e){}
 }
+async function openMailPreview(){
+  const saved = await mailLoadCfg(); const keep = mailCfg;
+  const f = id=>document.getElementById(id).value;
+  mailCfg = {...(saved||{}), user:f('mail_user').trim()||(saved&&saved.user)||'you@yourfirm.com', fromName:f('mail_from').trim(), bcc:f('mail_bcc').trim(), subject:f('mail_subject'), body:f('mail_body'), signature:f('mail_sig'), commissionLink:f('mail_comm').trim(), disclaimer:f('mail_disc')};
+  const sample = {name:'Sample Client'};
+  const box = document.getElementById('mailPreviewBox');
+  box.innerHTML = `<div style="font:12px Arial;color:#555;margin-bottom:8px;">From: ${mailEsc((mailCfg.fromName?mailCfg.fromName+' ':'')+'<'+mailCfg.user+'>')}${mailCfg.bcc?' &nbsp;·&nbsp; Copy (BCC): '+mailEsc(mailCfg.bcc):''}<br>Subject: <b>${mailEsc(mailFill(mailCfg.subject, sample, null))}</b> &nbsp;·&nbsp; [ the client's review PDF is attached ]</div><div style="border-top:1px solid #ddd;padding-top:10px;">${mailHtml(sample, null)}</div>`;
+  mailCfg = keep || saved;
+  document.getElementById('mailPreviewOverlay').classList.add('active');
+}
 document.addEventListener('click', e=>{
-  const t = e.target; if(!t || !t.id) return;
+  const t = e.target; if(!t) return;
+  const sm = t.closest && t.closest('[data-sendmail]'); if(sm){ e.stopPropagation(); mailSendOneFor(sm.getAttribute('data-sendmail')); return; }
+  const mr = t.closest && t.closest('[data-mailrev]'); if(mr){ mailSendOneFor(mr.getAttribute('data-mailrev')); return; }
+  if(!t.id) return;
   if(t.id==='sendMailBtn') openMailModal();
   else if(t.id==='mailSaveBtn') mailSaveSettings();
   else if(t.id==='mailTestBtn') mailSendTest();
+  else if(t.id==='mailPreviewBtn') openMailPreview();
+  else if(t.id==='mailPreviewClose' || t.id==='mailPreviewDone' || t.id==='mailPreviewOverlay') document.getElementById('mailPreviewOverlay').classList.remove('active');
   else if(t.id==='mailSendGo') mailSendAll();
   else if((t.id==='mailClose' || t.id==='mailCancel') && !mailBusy) document.getElementById('mailOverlay').classList.remove('active');
 });
+document.addEventListener('input', e=>{ if(e.target && e.target.id==='mailSearch') renderMailRows(); });
 document.addEventListener('change', e=>{
   const t = e.target; if(!t) return;
-  if(t.id==='mailAll'){ mailRowsData.forEach(r=>{ if(r.ok) r.checked = t.checked; }); renderMailRows(); }
+  if(t.id==='mailAll'){
+    const q = (document.getElementById('mailSearch').value||'').trim().toLowerCase();
+    mailRowsData.forEach(r=>{ const cl=r.client; if(!r.ok) return; if(q && !((cl.name||'').toLowerCase().includes(q) || (cl.pan||'').toLowerCase().includes(q) || String(cl.clientId||'').toLowerCase().includes(q))) return; r.checked = t.checked; });
+    renderMailRows();
+  }
   else if(t.dataset && t.dataset.mailrow!==undefined){ mailRowsData[+t.dataset.mailrow].checked = t.checked; mailUpdateSummary(); }
 });
 window.addEventListener('load', ()=>{ initMailCard(); });
