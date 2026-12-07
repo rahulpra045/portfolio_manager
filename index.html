@@ -548,6 +548,23 @@ select.small-input{width:auto !important;}
         </div>
       </div>
 
+
+      <div id="bdayCard" style="display:none;">
+        <h1 style="margin-top:28px; font-size:18px;">Birthday mail (automatic)</h1>
+        <div class="subtitle">Every day at the time you choose, the app finds clients whose birthday is today and emails each one their review PDF (the review prepared for this birthday), using the message above. Every day is written to the log below, including days with no birthdays. <strong>It only runs while the app is open on the main laptop</strong> (keep it open and the computer awake at that time).</div>
+        <div class="card" style="max-width:760px;">
+          <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
+            <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="bday_on"> Send birthday mails automatically</label>
+            <label style="display:flex;gap:8px;align-items:center;">at <input type="time" id="bday_time" value="09:00" style="width:120px;"></label>
+            <button class="btn btn-primary" id="bdaySaveBtn">Save</button>
+            <button class="btn" id="bdayRunBtn">Check today's birthdays now</button>
+            <span class="muted" id="bdayMsg"></span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;margin:16px 0 8px;flex-wrap:wrap;"><h1 style="font-size:16px;margin:0;">Birthday mail log</h1><button class="btn btn-sm" id="bdayDownloadBtn">Download log (Excel)</button><span class="muted" id="bdayCount"></span></div>
+        <div class="card" style="max-width:980px;padding:0;"><div style="max-height:360px;overflow:auto;"><table class="tbl" style="width:100%;"><thead><tr><th style="width:110px;">Date</th><th>Client</th><th>Email</th><th>Review</th><th>Result</th></tr></thead><tbody id="bdayRows"></tbody></table></div></div>
+      </div>
+
       <h1 style="margin-top:28px; font-size:18px;">Review Register</h1>
       <div class="subtitle">One row for every review in the app (from Excel imports, Prepare Reviews, Old Data or created by hand): Client ID, Client Name, Email, DOB, Review Month (financial session, e.g. 2026-27) and the PDF file name. This button gives the full list of all reviews. After every import a separate register with only that import's reviews is saved automatically, named with the date and time (in the review folder for Prepare Reviews).</div>
       <div class="card" style="max-width:760px;"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><button class="btn btn-primary" id="regDownloadBtn">Download full register of all reviews (Excel)</button><span class="muted" id="regCount"></span></div>
@@ -1912,6 +1929,11 @@ function subscribeClients(){
     qs.docs.forEach(d=>{ logsById[d.id] = d.data(); });
     renderLogsView();
   }, (err)=>{ console.error('logs sub', err); });
+  db.collection('bdaylog').onSnapshot((qs)=>{
+    bdayLogs = {};
+    qs.docs.forEach(d=>{ bdayLogs[d.id] = d.data(); });
+    bdayLoaded = true; try{ renderBdayCard(); }catch(e){}
+  }, (err)=>{ console.error('bdaylog sub', err); });
   unsubReviews = db.collection('reviews').onSnapshot((qs)=>{
     reviewsById = {};
     qs.docs.forEach(d=>{ reviewsById[d.id] = d.data(); });
@@ -2253,6 +2275,7 @@ function finishBoot(){
 
 function renderFirmSettingsView(){
   try{ renderImportHistory(); }catch(e){}
+  try{ const bc=bdayCfg(); const bo=document.getElementById('bday_on'); if(bo){ bo.checked=bc.on; document.getElementById('bday_time').value=bc.time; } renderBdayCard(); }catch(e){}
   document.getElementById('fs_name').value = firmSettings.name || '';
   document.getElementById('fs_arn').value = firmSettings.arn || '';
   document.getElementById('fs_sif').value = firmSettings.sif || '';
@@ -2279,7 +2302,8 @@ function collectFirmSettingsFromForm(){
     panRules: document.getElementById('fs_panrules').checked,
     autoReview: document.getElementById('fs_autoreview').checked,
     logsMenu: document.getElementById('fs_logsmenu').checked,
-    logPinHash: firmSettings.logPinHash || ''
+    logPinHash: firmSettings.logPinHash || '',
+    bdayMail: firmSettings.bdayMail
   };
 }
 
@@ -4822,7 +4846,7 @@ async function twoDownload(){
 
 
 /* ---------------- application updates (desktop app only) ---------------- */
-const APP_BUILD = 110;
+const APP_BUILD = 111;
 const APP_VERSION_LABEL = '7 Dec 2026';
 async function updCall(path, method, body){
   const r = await fetch(path, {method:method||'GET', cache:'no-store', headers:body?{'Content-Type':'text/html'}:undefined, body});
@@ -5256,6 +5280,151 @@ document.addEventListener('paste', e=>{
 });
 document.addEventListener('focusin', e=>{ if(e.target && e.target.id==='mail_body'){ try{ document.execCommand('defaultParagraphSeparator', false, 'p'); }catch(x){} } });
 window.addEventListener('load', ()=>{ initMailCard(); });
+
+
+/* ---------------- automatic birthday mail ---------------- */
+let bdayLogs = {}, bdayLoaded = false, bdayRunning = false, bdayIsMain = false;
+function bdayCfg(){ const b = (firmSettings && firmSettings.bdayMail) || {}; return {on:b.on===true, time:b.time||'09:00', since:b.since||''}; }
+function bdayPad(n){ return String(n).padStart(2,'0'); }
+function bdayNowHm(){ const d=new Date(); return bdayPad(d.getHours())+':'+bdayPad(d.getMinutes()); }
+function bdayDayDiff(aIso,bIso){ const a=new Date(aIso+'T00:00:00'), b=new Date(bIso+'T00:00:00'); return Math.round((b-a)/86400000); }
+function bdayClientsOn(iso){
+  return Object.entries(clientsById).filter(([id,c])=> c && /^\d{4}-\d{2}-\d{2}/.test(c.dob||'') && birthdayInSession(c.dob.slice(0,10), iso, 0)===iso).map(([id,c])=>({id,c})).sort((x,y)=>(x.c.name||'').localeCompare(y.c.name||''));
+}
+function bdayReviewFor(id, c, iso){
+  const list = reviewsForClient(id);
+  let r = list.find(x=>reviewDateIso(x,c)===iso);
+  if(!r) r = list.find(x=>{ const d = bdayDayDiff(reviewDoneIso(x), iso); return d>=0 && d<=62; });
+  return r || null;
+}
+async function bdaySaveDay(iso, doc){
+  bdayLogs[iso] = doc; try{ renderBdayCard(); }catch(e){}
+  if(!db) return;
+  try{ await db.collection('bdaylog').doc(iso).set(doc); }catch(e){ console.error('bday log write', e); }
+}
+async function bdayRun(manual){
+  if(bdayRunning) return; const cfg = bdayCfg(); if(!manual && !cfg.on) return;
+  const msg = document.getElementById('bdayMsg');
+  const c = await mailLoadCfg();
+  if(!c || !c.configured){ if(msg) msg.textContent = 'Email is not set up yet (see Email to clients above).'; return; }
+  const today = isoLocal(new Date());
+  const existing = bdayLogs[today];
+  if(!manual && existing) return;
+  bdayRunning = true; if(msg) msg.textContent = 'Checking birthdays…';
+  try{
+    // days the app was not open: list who had a birthday so they can be mailed by hand
+    if(!manual){
+      const dates = Object.keys(bdayLogs).sort(); let from = dates.length ? dates[dates.length-1] : (cfg.since||today);
+      let d = new Date(from+'T00:00:00'); d.setDate(d.getDate()+1);
+      for(let n=0; n<31; n++){
+        const iso = isoLocal(d); if(iso>=today) break;
+        if(!bdayLogs[iso] && iso>=(cfg.since||iso)){
+          const bl = bdayClientsOn(iso);
+          await bdaySaveDay(iso, {date:iso, ts:Date.now(), kind:'missed', summary:'App was not open on this day — birthday mails were not sent automatically.', entries: bl.map(({id,c:cl})=>({clientId:cl.clientId||id, name:cl.name||'', email:(cl.email||'').trim(), review:'', result:'Not sent', message:'App was not open — send manually'}))});
+        }
+        d.setDate(d.getDate()+1);
+      }
+    }
+    const list = bdayClientsOn(today);
+    const entries = (existing && existing.entries ? existing.entries.slice() : []);
+    const sentIds = new Set(entries.filter(e=>e.result==='Sent').map(e=>String(e.clientId)));
+    await bdaySaveDay(today, {date:today, ts:Date.now(), kind: manual?'manual':'auto', summary:'Running…', entries});
+    let sent=0, failed=0, skipped=0;
+    for(const {id,c:cl} of list){
+      const cid = String(cl.clientId||id); if(sentIds.has(cid)) continue;
+      const email=(cl.email||'').trim(); const rev = bdayReviewFor(id, cl, today);
+      const e = {clientId:cid, name:cl.name||'', email, dob:cl.dob||'', review: rev?sessionLabel(reviewDoneIso(rev)):'', pdf: rev?reviewPdfBaseName(cl, rev)+'.pdf':'', result:'', message:''};
+      if(!mailValidEmail(email)){ e.result='Skipped'; e.message = email ? 'Invalid email address' : 'No email on file'; skipped++; }
+      else if(!rev){ e.result='Skipped'; e.message='No review found for this birthday (review not prepared)'; skipped++; }
+      else {
+        const r = await mailDeliver(cl, {id:rev.id, ...rev});
+        if(r.ok){ e.result='Sent'; e.message='Review PDF emailed to '+email; sent++; } else { e.result='Failed'; e.message=r.error||'error'; failed++; }
+        await new Promise(z=>setTimeout(z,400));
+      }
+      const k = entries.findIndex(x=>String(x.clientId)===cid); if(k>=0) entries[k]=e; else entries.push(e);
+    }
+    const tot = entries.length;
+    const summary = !tot ? 'No client has a birthday today.' : `${tot} birthday${tot===1?'':'s'} today — ${entries.filter(x=>x.result==='Sent').length} sent` + (failed?`, ${failed} failed`:'') + (skipped?`, ${skipped} skipped`:'') + '.';
+    await bdaySaveDay(today, {date:today, ts:Date.now(), kind: manual?'manual':'auto', summary, entries});
+    if(msg) msg.textContent = summary;
+    logEvent('Emailed','Birthday mail','Birthday mail run '+today, summary);
+  }catch(err){ console.error(err); if(msg) msg.textContent = 'Birthday check failed: '+((err&&err.message)||err); }
+  finally{ bdayRunning = false; }
+}
+function bdayTick(){
+  if(!window.PRM_DESKTOP || !bdayIsMain || !bdayLoaded || bdayRunning) return;
+  if(!Object.keys(clientsById).length || !Object.keys(reviewsById).length) return;
+  const cfg = bdayCfg(); if(!cfg.on) return;
+  if(bdayNowHm() < cfg.time) return;
+  bdayRun(false);
+}
+function bdayFmtDate(iso){ return isoToDmy(iso); }
+function renderBdayCard(){
+  const tb = document.getElementById('bdayRows'); if(!tb) return;
+  const days = Object.keys(bdayLogs).sort().reverse();
+  const rows = [];
+  days.slice(0,60).forEach(iso=>{
+    const d = bdayLogs[iso]; const es = d.entries||[];
+    if(!es.length){ rows.push(`<tr><td style="white-space:nowrap;">${esc(bdayFmtDate(iso))}</td><td colspan="4" class="muted">${esc(d.summary||'No client has a birthday today.')}</td></tr>`); return; }
+    es.forEach((e,i)=>{
+      const cls = e.result==='Sent'?'badge-good':(e.result==='Failed'?'badge-bad':'badge-warn');
+      rows.push(`<tr><td style="white-space:nowrap;">${i===0?esc(bdayFmtDate(iso)):''}</td><td><strong>${esc(e.name)}</strong><br><span class="muted" style="font-size:11px;">${esc(e.clientId)}</span></td><td>${esc(e.email||'')}</td><td>${esc(e.review||'')}</td><td><span class="badge ${cls}">${esc(e.result)}</span> <span class="muted" style="font-size:12px;">${esc(e.message||'')}</span></td></tr>`);
+    });
+  });
+  tb.innerHTML = rows.join('') || '<tr><td colspan="5" class="muted" style="padding:14px;">Nothing logged yet.</td></tr>';
+  const cnt = document.getElementById('bdayCount'); if(cnt) cnt.textContent = days.length ? `${days.length} day${days.length===1?'':'s'} logged` : '';
+}
+function bdayLogExcelRows(){
+  const out = [];
+  Object.keys(bdayLogs).sort().forEach(iso=>{
+    const d = bdayLogs[iso], es = d.entries||[], t = d.ts ? new Date(d.ts) : null, tm = t ? bdayPad(t.getHours())+':'+bdayPad(t.getMinutes()) : '';
+    if(!es.length) out.push({'Date':bdayFmtDate(iso),'Time':tm,'Client ID':'','Client Name':'','Email':'','DOB':'','Review':'','PDF File Name':'','Result':'No birthdays','Details':d.summary||'No client has a birthday today.'});
+    else es.forEach(e=>out.push({'Date':bdayFmtDate(iso),'Time':tm,'Client ID':e.clientId,'Client Name':e.name,'Email':e.email||'','DOB':e.dob?bdayFmtDate(e.dob.slice(0,10)):'','Review':e.review||'','PDF File Name':e.pdf||'','Result':e.result,'Details':e.message||''}));
+  });
+  return out;
+}
+async function bdayDownloadLog(){
+  if(typeof XLSX==='undefined'){ toast('Excel library not loaded.'); return; }
+  const rows = bdayLogExcelRows();
+  const ws = XLSX.utils.json_to_sheet(rows.length?rows:[{'Date':'','Time':'','Client ID':'','Client Name':'','Email':'','DOB':'','Review':'','PDF File Name':'','Result':'','Details':''}]);
+  ws['!cols']=[{wch:13},{wch:7},{wch:12},{wch:30},{wch:30},{wch:13},{wch:10},{wch:44},{wch:13},{wch:52}];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Birthday Mail Log');
+  await saveFile('Birthday_Mail_Log_'+isoLocal(new Date())+'.xlsx', new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+}
+async function bdaySave(){
+  const on = document.getElementById('bday_on').checked, time = document.getElementById('bday_time').value || '09:00';
+  const prev = bdayCfg(); const today = isoLocal(new Date());
+  let since = prev.since;
+  if(on && !prev.on){
+    since = today;
+    if(bdayNowHm() >= time && !bdayLogs[today]){
+      if(!(await askConfirm(`It is already past ${time} today. Send today's birthday mails now? (Choose Cancel to start from tomorrow.)`, 'Send now'))){
+        await bdaySaveDay(today, {date:today, ts:Date.now(), kind:'skipped', summary:'Automatic birthday mail was switched on after the send time — today was not processed.', entries:[]});
+      }
+    }
+  }
+  firmSettings = {...firmSettings, bdayMail:{on, time, since}};
+  await saveFirmSettingsToDb();
+  logEvent('Modified','Firm Settings','Birthday mail', on ? `Automatic birthday mail ON at ${time}` : 'Automatic birthday mail OFF');
+  document.getElementById('bdayMsg').textContent = on ? `On — runs daily at ${time} while the app is open.` : 'Off.';
+  bdayTick();
+}
+async function initBdayCard(){
+  if(!window.PRM_DESKTOP) return;
+  document.getElementById('bdayCard').style.display='';
+  try{ const st = await (await fetch('/api/status',{cache:'no-store'})).json(); bdayIsMain = (st.mode||'main')==='main'; }catch(e){ bdayIsMain = true; }
+  const cfg = bdayCfg(); document.getElementById('bday_on').checked = cfg.on; document.getElementById('bday_time').value = cfg.time;
+  if(!bdayIsMain){ document.getElementById('bdayMsg').textContent = 'Birthday mails are sent by the main laptop; you can view the log here.'; }
+  renderBdayCard();
+  setInterval(bdayTick, 60000); setTimeout(bdayTick, 15000);
+}
+document.addEventListener('click', e=>{
+  const t = e.target; if(!t || !t.id) return;
+  if(t.id==='bdaySaveBtn') bdaySave();
+  else if(t.id==='bdayRunBtn'){ if(!bdayIsMain){ toast('Run this on the main laptop.'); return; } bdayRun(true); }
+  else if(t.id==='bdayDownloadBtn') bdayDownloadLog();
+});
+window.addEventListener('load', ()=>{ initBdayCard(); });
 
 /* ---------------- Review Register ---------------- */
 function reviewRegisterRows(onlyIds){

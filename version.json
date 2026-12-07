@@ -1,6 +1,6 @@
 {
-  "build": 110,
+  "build": 111,
   "version": "7 Dec 2026",
-  "notes": "Send mail screen opens with the ticked clients already selected",
-  "sha256": "89d78e60be4320d65bcc23162e3ee06bb348a30f352c0f3aa3cf2132f7db1573"
+  "notes": "Automatic birthday mail with daily birthday mail log",
+  "sha256": "2ddb244925e45830efe5f0840f41f72c191ee2d9efda248246f533068eed991b"
 }
